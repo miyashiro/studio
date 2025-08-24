@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { getRacesFromDb } from '@/lib/firebase/firestore-client';
 import { DataTable } from '@/components/data-table';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -11,11 +11,14 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { AlertCircle, ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 
 export default function RacesPage() {
   const [races, setRaces] = useState<RaceInfo[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [racecourseFilter, setRacecourseFilter] = useState('');
+  const [dateFilter, setDateFilter] = useState('');
 
   useEffect(() => {
     const fetchRaces = async () => {
@@ -34,6 +37,14 @@ export default function RacesPage() {
 
     fetchRaces();
   }, []);
+
+  const filteredRaces = useMemo(() => {
+    return races.filter(race => {
+      const courseMatch = !racecourseFilter || (race.racecourse_name && race.racecourse_name.toLowerCase().includes(racecourseFilter.toLowerCase()));
+      const dateMatch = !dateFilter || (race.race_date && race.race_date.includes(dateFilter));
+      return courseMatch && dateMatch;
+    });
+  }, [races, racecourseFilter, dateFilter]);
 
   return (
     <main className="flex min-h-screen w-full flex-col items-center bg-background p-4 pt-10 sm:p-8 md:p-12">
@@ -66,8 +77,22 @@ export default function RacesPage() {
           <CardHeader>
             <CardTitle>レース一覧</CardTitle>
             <CardDescription>
-              {loading ? 'データを読み込んでいます...' : `${races.length}件のレースが見つかりました。`}
+              {loading ? 'データを読み込んでいます...' : `${filteredRaces.length}件のレースが見つかりました。`}
             </CardDescription>
+            <div className="flex flex-col sm:flex-row gap-4 pt-4">
+                <Input
+                    placeholder="競馬場名で絞り込み..."
+                    value={racecourseFilter}
+                    onChange={(e) => setRacecourseFilter(e.target.value)}
+                    className="w-full sm:w-1/2"
+                />
+                <Input
+                    placeholder="開催日 (YYYY-MM-DD) で絞り込み..."
+                    value={dateFilter}
+                    onChange={(e) => setDateFilter(e.target.value)}
+                    className="w-full sm:w-1/2"
+                />
+            </div>
           </CardHeader>
           <CardContent>
             {loading ? (
@@ -77,10 +102,10 @@ export default function RacesPage() {
                 <Skeleton className="h-20 w-full" />
                 <Skeleton className="h-20 w-full" />
               </div>
-            ) : races.length > 0 ? (
-              <DataTable data={races} />
+            ) : filteredRaces.length > 0 ? (
+              <DataTable data={filteredRaces} />
             ) : (
-              <p className="p-4 text-center text-muted-foreground">保存されているデータはありません。</p>
+              <p className="p-4 text-center text-muted-foreground">表示するデータはありません。</p>
             )}
           </CardContent>
         </Card>

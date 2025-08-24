@@ -352,7 +352,7 @@ export default function Home() {
   useEffect(() => {
     // Set up the worker source for pdf.js
     if (typeof window !== 'undefined') {
-        pdfjs.GlobalWorkerOptions.workerSrc = `//unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.mjs`;
+        pdfjs.GlobalWorkerOptions.workerSrc = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjs.version}/pdf.worker.mjs`;
     }
   }, []);
 
@@ -677,9 +677,5 @@ export default function Home() {
       </div>
     </main>
   );
-
-    
-
-    
 
     

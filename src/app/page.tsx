@@ -3,7 +3,7 @@
 import { useState, useMemo, useRef, useEffect } from 'react';
 import type { ChangeEvent } from 'react';
 import { getAnalysis } from './actions';
-import { saveTestRaceFromClient } from '@/lib/firebase/firestore-client'; // Import client-side save function
+import { saveRacesToDb } from '@/lib/firebase/firestore-client'; // Import client-side save function
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
@@ -461,14 +461,23 @@ export default function Home() {
   };
 
   const handleSaveToDbClick = async () => {
+    if (!extractedData?.races) {
+        toast({
+            variant: 'destructive',
+            title: 'エラー',
+            description: '保存するデータがありません。',
+        });
+        return;
+    }
+
     setIsSaving(true);
     setError(null);
 
     try {
-      await saveTestRaceFromClient();
+      await saveRacesToDb(extractedData.races);
       toast({
         title: '保存完了',
-        description: 'テストデータをデータベースに保存しました。',
+        description: `${extractedData.races.length}件のレースデータをデータベースに保存しました。`,
       });
     } catch (e) {
       const errorMessage = e instanceof Error ? e.message : String(e);
@@ -665,13 +674,13 @@ export default function Home() {
                   )}
                   {isAnalyzing ? '分析中...' : 'AIによる分析を生成'}
                 </Button>
-                <Button onClick={handleSaveToDbClick} disabled={isSaving} className="w-full sm:w-auto">
+                <Button onClick={handleSaveToDbClick} disabled={isSaving || !extractedData} className="w-full sm:w-auto">
                     {isSaving ? (
                         <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                     ) : (
                         <Database className="mr-2 h-4 w-4" />
                     )}
-                    {isSaving ? '保存中...' : 'データベースに保存 (テスト)'}
+                    {isSaving ? '保存中...' : 'データベースに保存'}
                 </Button>
               </CardFooter>
             </Card>

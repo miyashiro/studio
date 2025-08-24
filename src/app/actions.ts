@@ -7,7 +7,6 @@ import { analyzeKeyStats } from '@/ai/flows/analyze-key-stats';
 // This type can still be used as it defines the data structure.
 import type { ExtractDataOutput, RaceInfo } from '@/ai/flows/extract-data-from-images';
 import type { AnalyzeKeyStatsOutput } from '@/ai/flows/analyze-key-stats';
-import { saveRaceData } from '@/ai/flows/save-race-data';
 
 
 export async function testAction(): Promise<{ message: string }> {
@@ -47,15 +46,4 @@ export async function getAnalysis(extractedData: string): Promise<{ data: Analyz
         const errorMessage = e instanceof Error ? e.message : String(e);
         return { data: null, error: `データ分析中にエラーが発生しました: ${errorMessage}` };
     }
-}
-
-export async function saveRacesToDb(): Promise<{ success: boolean; error: string | null }> {
-  try {
-    await saveRaceData();
-    return { success: true, error: null };
-  } catch (e) {
-    console.error('saveRacesToDb Error:', e);
-    const errorMessage = e instanceof Error ? e.message : String(e);
-    return { success: false, error: `データベース保存中にエラーが発生しました: ${errorMessage}` };
-  }
 }

@@ -1,9 +1,9 @@
-
 'use client';
 
 import { useState, useMemo, useRef, useEffect } from 'react';
 import type { ChangeEvent } from 'react';
-import { getAnalysis, saveRacesToDb } from './actions';
+import { getAnalysis } from './actions';
+import { saveTestRaceFromClient } from '@/lib/firebase/firestore-client'; // Import client-side save function
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
@@ -465,27 +465,18 @@ export default function Home() {
     setError(null);
 
     try {
-      const result = await saveRacesToDb();
-      if (result.error) {
-        setError(result.error);
-        toast({
-          variant: 'destructive',
-          title: '保存エラー',
-          description: result.error,
-        });
-      } else {
-        toast({
-          title: '保存完了',
-          description: 'テストデータをデータベースに保存しました。',
-        });
-      }
+      await saveTestRaceFromClient();
+      toast({
+        title: '保存完了',
+        description: 'テストデータをデータベースに保存しました。',
+      });
     } catch (e) {
       const errorMessage = e instanceof Error ? e.message : String(e);
       setError(`クライアントエラー: ${errorMessage}`);
       toast({
         variant: 'destructive',
         title: 'クライアントエラー',
-        description: errorMessage,
+        description: `データベース保存中にエラーが発生しました: ${errorMessage}`,
       });
     } finally {
       setIsSaving(false);

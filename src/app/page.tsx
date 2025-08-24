@@ -51,7 +51,7 @@ const extractStructuredDataFromPdf = async (file: File, raceDate: string | null)
     let allRaces: RaceInfo[] = [];
     const imageUris: string[] = [];
     
-    for (let i = 1; i <= numPages; i++) {
+    for (let i = 1; i < numPages; i++) {
         const page = await pdf.getPage(i);
         const viewport = page.getViewport({ scale: 2.0 });
         const canvas = document.createElement('canvas');
@@ -676,5 +676,7 @@ export default function Home() {
       </div>
     </main>
   );
+
+    
 
     

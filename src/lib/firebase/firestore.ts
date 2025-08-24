@@ -1,17 +1,17 @@
 
-import { getFirestore, collection, writeBatch, doc } from 'firebase/firestore';
+import { getFirestore, writeBatch } from 'firebase-admin/firestore';
 import { app } from './server';
 import type { RaceInfo } from '@/ai/flows/extract-data-from-images';
 
 const db = getFirestore(app);
 
 export async function saveRaces(races: RaceInfo[]): Promise<void> {
-  const batch = writeBatch(db);
+  const batch = db.batch();
 
   races.forEach((race) => {
     // Create a unique ID for the race if it doesn't have one
     const raceId = `${race.race_date}-${race.racecourse_name}-${race.race_number}`;
-    const raceRef = doc(db, 'races', raceId);
+    const raceRef = db.collection('races').doc(raceId);
     
     const raceData = {
         ...race,

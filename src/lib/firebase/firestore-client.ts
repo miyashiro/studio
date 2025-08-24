@@ -1,9 +1,31 @@
 
-import { getFirestore, doc, setDoc, writeBatch } from 'firebase/firestore';
+import { getFirestore, doc, writeBatch } from 'firebase/firestore';
 import { app } from './client';
 import type { RaceInfo } from '@/ai/flows/extract-data-from-images';
 
 const db = getFirestore(app);
+
+
+/**
+ * Recursively removes properties with undefined values from an object.
+ * @param obj - The object to clean.
+ * @returns A new object with undefined properties removed.
+ */
+function removeUndefined(obj: any): any {
+  if (Array.isArray(obj)) {
+    return obj.map(item => removeUndefined(item));
+  }
+  if (obj !== null && typeof obj === 'object') {
+    return Object.entries(obj).reduce((acc, [key, value]) => {
+      if (value !== undefined) {
+        acc[key] = removeUndefined(value);
+      }
+      return acc;
+    }, {} as {[key: string]: any});
+  }
+  return obj;
+}
+
 
 /**
  * Saves multiple race data records to Firestore from the client.
@@ -23,13 +45,10 @@ export async function saveRacesToDb(races: RaceInfo[]): Promise<void> {
       const raceId = `${race.race_date}-${race.racecourse_name}-${race.race_number}`;
       const raceRef = doc(db, 'races', raceId);
 
-      // Ensure horses are plain objects
-      const raceData = {
-          ...race,
-          horses: race.horses.map(horse => ({...horse}))
-      };
+      // Clean the data to remove any undefined fields before saving
+      const cleanRaceData = removeUndefined(race);
 
-      batch.set(raceRef, raceData);
+      batch.set(raceRef, cleanRaceData);
     });
 
     await batch.commit();

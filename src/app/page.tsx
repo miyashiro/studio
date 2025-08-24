@@ -16,7 +16,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import type { ExtractDataOutput, RaceInfo, HorseInfo } from '@/ai/flows/extract-data-from-images';
-import * as pdfjs from 'pdfjs-dist/build/pdf.mjs';
+import * as pdfjs from 'pdfjs-dist';
 import type { PDFPageProxy, TextItem, TextContent, PDFDocumentProxy } from 'pdfjs-dist/types/src/display/api';
 import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from '@/components/ui/carousel';
 
@@ -51,7 +51,8 @@ const extractStructuredDataFromPdf = async (file: File, raceDate: string | null)
     let allRaces: RaceInfo[] = [];
     const imageUris: string[] = [];
     
-    for (let i = 1; i < numPages; i++) {
+    // Loop through all pages except the last one
+    for (let i = 1; i <= numPages - 1; i++) {
         const page = await pdf.getPage(i);
         const viewport = page.getViewport({ scale: 2.0 });
         const canvas = document.createElement('canvas');
@@ -676,6 +677,8 @@ export default function Home() {
       </div>
     </main>
   );
+
+    
 
     
 

@@ -4,3 +4,4 @@ config();
 
 import '@/ai/flows/extract-data-from-images.ts';
 import '@/ai/flows/analyze-key-stats.ts';
+import '@/ai/flows/save-race-data.ts';

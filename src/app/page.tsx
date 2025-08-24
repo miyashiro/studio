@@ -3,7 +3,7 @@
 
 import { useState, useMemo, useRef, useEffect } from 'react';
 import type { ChangeEvent } from 'react';
-import { getAnalysis } from './actions';
+import { getAnalysis, saveRacesToDb } from './actions';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
@@ -11,7 +11,7 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Horse } from '@/components/icons';
 import { DataTable } from '@/components/data-table';
-import { UploadCloud, FileText, Wand2, Loader2, AlertCircle, ToggleLeft, ToggleRight, BrainCircuit, Image as ImageIcon } from 'lucide-react';
+import { UploadCloud, FileText, Wand2, Loader2, AlertCircle, ToggleLeft, ToggleRight, BrainCircuit, Image as ImageIcon, Database } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
@@ -338,6 +338,7 @@ const extractStructuredDataFromPdf = async (file: File, raceDate: string | null)
 export default function Home() {
   const [isProcessing, setIsProcessing] = useState(false);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   const [extractedData, setExtractedData] = useState<ExtractDataOutput | null>(null);
   const [analysis, setAnalysis] = useState<Analysis>(null);
   const [error, setError] = useState<string | null>(null);
@@ -352,7 +353,7 @@ export default function Home() {
   useEffect(() => {
     // Set up the worker source for pdf.js
     if (typeof window !== 'undefined') {
-        pdfjs.GlobalWorkerOptions.workerSrc = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js`;
+        pdfjs.GlobalWorkerOptions.workerSrc = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjs.version}/pdf.worker.min.js`;
     }
   }, []);
 
@@ -456,6 +457,48 @@ export default function Home() {
       });
     } finally {
       setIsAnalyzing(false);
+    }
+  };
+
+  const handleSaveToDbClick = async () => {
+    if (!extractedData?.races) {
+      setError('保存対象の抽出データがありません。');
+      toast({
+        variant: 'destructive',
+        title: 'エラー',
+        description: '保存対象の抽出データがありません。',
+      });
+      return;
+    }
+
+    setIsSaving(true);
+    setError(null);
+
+    try {
+      const result = await saveRacesToDb(extractedData.races);
+      if (result.error) {
+        setError(result.error);
+        toast({
+          variant: 'destructive',
+          title: '保存エラー',
+          description: result.error,
+        });
+      } else {
+        toast({
+          title: '保存完了',
+          description: '抽出データをデータベースに保存しました。',
+        });
+      }
+    } catch (e) {
+      const errorMessage = e instanceof Error ? e.message : String(e);
+      setError(`クライアントエラー: ${errorMessage}`);
+      toast({
+        variant: 'destructive',
+        title: 'クライアントエラー',
+        description: errorMessage,
+      });
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -596,7 +639,7 @@ export default function Home() {
             <Card className="shadow-lg">
               <CardHeader>
                 <CardTitle>2. 抽出データ</CardTitle>
-                <CardDescription>PDFから直接抽出されたデータを確認します。</CardDescription>
+                <CardDescription>PDFから直接抽出されたデータを確認・分析し、データベースに保存します。</CardDescription>
               </CardHeader>
               <CardContent>
                 <Tabs defaultValue={structuredData ? 'table' : 'text'} className="w-full">
@@ -632,51 +675,57 @@ export default function Home() {
                   </TabsContent>
                 </Tabs>
               </CardContent>
+              <CardFooter className="flex flex-col sm:flex-row gap-2">
+                <Button onClick={handleAnalysisClick} disabled={isAnalyzing || !extractedData} className="w-full sm:w-auto">
+                  {isAnalyzing ? (
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  ) : (
+                    <BrainCircuit className="mr-2 h-4 w-4" />
+                  )}
+                  {isAnalyzing ? '分析中...' : 'AIによる分析を生成'}
+                </Button>
+                <Button onClick={handleSaveToDbClick} disabled={isSaving || !extractedData} className="w-full sm:w-auto">
+                    {isSaving ? (
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    ) : (
+                        <Database className="mr-2 h-4 w-4" />
+                    )}
+                    {isSaving ? '保存中...' : 'データベースに保存'}
+                </Button>
+              </CardFooter>
             </Card>
 
-            <Card className="shadow-lg">
-              <CardHeader>
-                <CardTitle>3. AI分析</CardTitle>
-                <CardDescription>抽出データに基づき、AIが注目ポイントを分析します。</CardDescription>
-              </CardHeader>
+            {isAnalyzing && (
               <CardContent>
-                  <Button onClick={handleAnalysisClick} disabled={isAnalyzing || !extractedData}>
-                    {isAnalyzing ? (
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    ) : (
-                      <BrainCircuit className="mr-2 h-4 w-4" />
-                    )}
-                    {isAnalyzing ? '分析中...' : 'AIによる分析を生成'}
-                  </Button>
-              </CardContent>
-              {isAnalyzing && (
-                <CardContent>
-                   <div className="flex items-center space-x-4">
-                      <Loader2 className="h-8 w-8 animate-spin text-primary" />
-                      <div>
-                        <p className="font-semibold">AIがデータを分析しています...</p>
-                        <p className="text-sm text-muted-foreground">鋭いインサイトを生成中です。</p>
-                      </div>
+                  <div className="flex items-center space-x-4">
+                    <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                    <div>
+                      <p className="font-semibold">AIがデータを分析しています...</p>
+                      <p className="text-sm text-muted-foreground">鋭いインサイトを生成中です。</p>
                     </div>
-                </CardContent>
-              )}
-              {analysis && (
+                  </div>
+              </CardContent>
+            )}
+
+            {analysis && (
+              <Card>
+                <CardHeader>
+                    <CardTitle>AI分析結果</CardTitle>
+                </CardHeader>
                 <CardContent>
-                   <Alert>
-                      <BrainCircuit className="h-4 w-4" />
-                      <AlertTitle>AIアナリストの洞察</AlertTitle>
-                      <AlertDescription>
-                        <div className="prose prose-sm max-w-none text-foreground dark:prose-invert" dangerouslySetInnerHTML={{ __html: analysis.analysis.replace(/\\n/g, '<br />') }}/>
-                      </AlertDescription>
+                    <Alert>
+                        <BrainCircuit className="h-4 w-4" />
+                        <AlertTitle>AIアナリストの洞察</AlertTitle>
+                        <AlertDescription>
+                          <div className="prose prose-sm max-w-none text-foreground dark:prose-invert" dangerouslySetInnerHTML={{ __html: analysis.analysis.replace(/\\n/g, '<br />') }}/>
+                        </AlertDescription>
                     </Alert>
                 </CardContent>
-              )}
-            </Card>
+              </Card>
+            )}
           </div>
         )}
       </div>
     </main>
   );
 }
-
-    

@@ -5,12 +5,13 @@ import { initializeApp, getApps, getApp } from 'firebase/app';
 // In a real application, you would replace this with your actual
 // Firebase project configuration.
 const firebaseConfig = {
-  apiKey: "YOUR_API_KEY",
-  authDomain: "YOUR_AUTH_DOMAIN",
-  projectId: "YOUR_PROJECT_ID",
-  storageBucket: "YOUR_STORAGE_BUCKET",
-  messagingSenderId: "YOUR_MESSAGING_SENDER_ID",
-  appId: "YOUR_APP_ID"
+  "projectId": "keiba-ace-te01j",
+  "appId": "1:106274438736:web:9cc8bee833965301311b55",
+  "storageBucket": "keiba-ace-te01j.firebasestorage.app",
+  "apiKey": "AIzaSyDBdU1uzOUkbJ_nIHvbwxtxPif0_9IWZtA",
+  "authDomain": "keiba-ace-te01j.firebaseapp.com",
+  "measurementId": "",
+  "messagingSenderId": "106274438736"
 };
 
 

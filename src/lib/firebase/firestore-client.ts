@@ -1,5 +1,5 @@
 
-import { getFirestore, doc, writeBatch } from 'firebase/firestore';
+import { getFirestore, doc, writeBatch, collection, getDocs, orderBy, query } from 'firebase/firestore';
 import { app } from './client';
 import type { RaceInfo } from '@/ai/flows/extract-data-from-images';
 
@@ -55,6 +55,25 @@ export async function saveRacesToDb(races: RaceInfo[]): Promise<void> {
     console.log(`${races.length} races have been saved to Firestore from the client.`);
   } catch (error) {
     console.error("Error saving races from client:", error);
+    throw error;
+  }
+}
+
+
+/**
+ * Fetches all race data records from Firestore from the client.
+ * @returns A promise that resolves to an array of RaceInfo objects.
+ */
+export async function getRacesFromDb(): Promise<RaceInfo[]> {
+  try {
+    const racesCol = collection(db, 'races');
+    const q = query(racesCol, orderBy('race_date', 'desc'), orderBy('race_number', 'asc'));
+    const raceSnapshot = await getDocs(q);
+    const raceList = raceSnapshot.docs.map(doc => doc.data() as RaceInfo);
+    console.log(`Fetched ${raceList.length} races from Firestore.`);
+    return raceList;
+  } catch (error) {
+    console.error("Error fetching races from client:", error);
     throw error;
   }
 }

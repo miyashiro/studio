@@ -11,7 +11,7 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Horse } from '@/components/icons';
 import { DataTable } from '@/components/data-table';
-import { UploadCloud, FileText, Wand2, Loader2, AlertCircle, ToggleLeft, ToggleRight, BrainCircuit, Image as ImageIcon, Database } from 'lucide-react';
+import { UploadCloud, FileText, Wand2, Loader2, AlertCircle, ToggleLeft, ToggleRight, BrainCircuit, Image as ImageIcon, Database, Eye } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
@@ -19,6 +19,7 @@ import type { ExtractDataOutput, RaceInfo, HorseInfo } from '@/ai/flows/extract-
 import * as pdfjs from 'pdfjs-dist';
 import type { PDFPageProxy, TextItem, TextContent, PDFDocumentProxy } from 'pdfjs-dist/types/src/display/api';
 import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from '@/components/ui/carousel';
+import Link from 'next/link';
 
 type Analysis = {
   analysis: string;
@@ -524,6 +525,12 @@ export default function Home() {
           <p className="mx-auto mt-2 max-w-xl text-muted-foreground md:text-lg">
             PDFの競馬新聞をアップロードして、AIによるレース分析を瞬時に取得。
           </p>
+          <Button asChild variant="ghost" className="mt-2">
+            <Link href="/races">
+              <Eye className="mr-2 h-4 w-4" />
+              保存済みデータを表示
+            </Link>
+          </Button>
         </header>
 
         {error && (

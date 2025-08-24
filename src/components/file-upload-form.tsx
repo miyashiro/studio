@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useRef, useState, useTransition } from "react";
@@ -22,8 +23,7 @@ import {
 import { cn } from "@/lib/utils";
 
 const formSchema = z.object({
-  pdfFile: z
-    .instanceof(FileList)
+  pdfFile: (typeof window === "undefined" ? z.any() : z.instanceof(FileList))
     .refine((files) => files?.length === 1, "ファイルを選択してください。")
     .refine(
       (files) => files?.[0]?.type === "application/pdf",

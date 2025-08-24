@@ -67,7 +67,9 @@ export async function saveRacesToDb(races: RaceInfo[]): Promise<void> {
 export async function getRacesFromDb(): Promise<RaceInfo[]> {
   try {
     const racesCol = collection(db, 'races');
-    const q = query(racesCol, orderBy('race_date', 'desc'), orderBy('race_number', 'asc'));
+    // The query was too complex, requiring a composite index.
+    // Simplifying to a single orderBy to avoid the need for a manual index creation.
+    const q = query(racesCol, orderBy('race_date', 'desc'));
     const raceSnapshot = await getDocs(q);
     const raceList = raceSnapshot.docs.map(doc => doc.data() as RaceInfo);
     console.log(`Fetched ${raceList.length} races from Firestore.`);

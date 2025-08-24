@@ -49,13 +49,9 @@ export async function getAnalysis(extractedData: string): Promise<{ data: Analyz
     }
 }
 
-export async function saveRacesToDb(races: RaceInfo[]): Promise<{ success: boolean; error: string | null }> {
-  if (!races || races.length === 0) {
-    return { success: false, error: '保存するデータがありません。' };
-  }
-
+export async function saveRacesToDb(): Promise<{ success: boolean; error: string | null }> {
   try {
-    await saveRaceData({ races });
+    await saveRaceData();
     return { success: true, error: null };
   } catch (e) {
     console.error('saveRacesToDb Error:', e);

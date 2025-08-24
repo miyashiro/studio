@@ -461,21 +461,11 @@ export default function Home() {
   };
 
   const handleSaveToDbClick = async () => {
-    if (!extractedData?.races) {
-      setError('保存対象の抽出データがありません。');
-      toast({
-        variant: 'destructive',
-        title: 'エラー',
-        description: '保存対象の抽出データがありません。',
-      });
-      return;
-    }
-
     setIsSaving(true);
     setError(null);
 
     try {
-      const result = await saveRacesToDb(extractedData.races);
+      const result = await saveRacesToDb();
       if (result.error) {
         setError(result.error);
         toast({
@@ -486,7 +476,7 @@ export default function Home() {
       } else {
         toast({
           title: '保存完了',
-          description: '抽出データをデータベースに保存しました。',
+          description: 'テストデータをデータベースに保存しました。',
         });
       }
     } catch (e) {
@@ -684,13 +674,13 @@ export default function Home() {
                   )}
                   {isAnalyzing ? '分析中...' : 'AIによる分析を生成'}
                 </Button>
-                <Button onClick={handleSaveToDbClick} disabled={isSaving || !extractedData} className="w-full sm:w-auto">
+                <Button onClick={handleSaveToDbClick} disabled={isSaving} className="w-full sm:w-auto">
                     {isSaving ? (
                         <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                     ) : (
                         <Database className="mr-2 h-4 w-4" />
                     )}
-                    {isSaving ? '保存中...' : 'データベースに保存'}
+                    {isSaving ? '保存中...' : 'データベースに保存 (テスト)'}
                 </Button>
               </CardFooter>
             </Card>

@@ -366,7 +366,7 @@ export default function Home() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
 
-  const resetState = useCallback(() => {
+  const resetState = useCallback((resetFile = true) => {
       setError(null);
       setExtractedData(null);
       setAnalysis(null);
@@ -375,6 +375,11 @@ export default function Home() {
       setAvailableDates(null);
       setCrawlDay('');
       setDebugHtml(null);
+      if (resetFile) {
+        setFileName(null);
+        setSelectedFile(null);
+        if(fileInputRef.current) fileInputRef.current.value = '';
+      }
   }, []);
 
   const resetCrawlState = useCallback(() => {
@@ -390,10 +395,7 @@ export default function Home() {
   const fetchAvailableDays = useCallback(async (year: string, month: string) => {
     if (!year || !month) return;
     setIsProcessingDates(true);
-    setAvailableDates(null);
-    setCrawlDay('');
-    setRaceCourses(null);
-    setDebugHtml(null);
+    resetCrawlState();
 
     const result = await handleGetRaceDates({ year, month });
     if (result.error) {
@@ -404,7 +406,7 @@ export default function Home() {
       setDebugHtml(result.data?.htmlContent || null);
     }
     setIsProcessingDates(false);
-  }, [toast]);
+  }, [toast, resetCrawlState]);
   
   useEffect(() => {
     fetchAvailableDays(crawlYear, crawlMonth);
@@ -423,7 +425,7 @@ export default function Home() {
     if (file) {
       setFileName(file.name);
       setSelectedFile(file);
-      resetState();
+      resetState(false);
 
       const dateMatch = file.name.match(/^(\d{8})/);
       if (dateMatch && dateMatch[1]) {
@@ -448,7 +450,7 @@ export default function Home() {
     }
 
     setIsProcessing(true);
-    resetState();
+    resetState(false);
 
     try {
         const { data, imageUris: generatedUris } = await extractStructuredDataFromPdf(selectedFile, raceDate);
@@ -657,7 +659,7 @@ export default function Home() {
         )}
         
         <Card className="shadow-lg">
-            <Tabs defaultValue="pdf" className="w-full" onValueChange={resetState}>
+            <Tabs defaultValue="pdf" className="w-full" onValueChange={() => resetState()}>
                 <CardHeader>
                     <TabsList className="grid w-full grid-cols-2">
                       <TabsTrigger value="pdf"><UploadCloud className="mr-2"/>PDFから入力</TabsTrigger>
@@ -717,7 +719,6 @@ export default function Home() {
                                 placeholder="年"
                                 value={crawlYear}
                                 onChange={(e) => {
-                                  resetCrawlState();
                                   setCrawlYear(e.target.value);
                                 }}
                             />
@@ -726,7 +727,6 @@ export default function Home() {
                                 placeholder="月"
                                 value={crawlMonth}
                                 onChange={(e) => {
-                                  resetCrawlState();
                                   setCrawlMonth(e.target.value);
                                 }}
                             />

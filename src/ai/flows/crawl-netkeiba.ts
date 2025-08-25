@@ -62,7 +62,7 @@ export async function crawlNetkeiba(input: CrawlNetkeibaInput): Promise<CrawlNet
 
 const crawlSingleUrl = async (url: string): Promise<RaceInfo> => {
     console.log(`Crawling URL: ${url}`);
-    const { data: html } = await axios.get(url, {
+    const { data: html } = await axios.get(url.replace('result','shutuba'), {
         headers: {
             'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36'
         }

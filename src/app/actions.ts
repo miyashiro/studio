@@ -4,6 +4,7 @@
 // This flow is no longer used for primary data extraction.
 // import { extractDataFromImages } from '@/ai/flows/extract-data-from-images';
 import { analyzeKeyStats } from '@/ai/flows/analyze-key-stats';
+import { crawlNetkeiba } from '@/ai/flows/crawl-netkeiba';
 // This type can still be used as it defines the data structure.
 import type { ExtractDataOutput, RaceInfo } from '@/ai/flows/extract-data-from-images';
 import type { AnalyzeKeyStatsOutput } from '@/ai/flows/analyze-key-stats';
@@ -33,6 +34,22 @@ export async function handlePdfUpload(imageUris: string[]): Promise<{ data: Extr
     }
 }
 */
+
+export async function handleCrawl(url: string): Promise<{ data: ExtractDataOutput | null, error: string | null }> {
+    if (!url) {
+        return { data: null, error: "URLが入力されていません。" };
+    }
+
+    try {
+        const result = await crawlNetkeiba({ url });
+        return { data: result, error: null };
+    } catch (e) {
+        console.error('handleCrawl Error:', e);
+        const errorMessage = e instanceof Error ? e.message : String(e);
+        return { data: null, error: `クローリング中にエラーが発生しました: ${errorMessage}` };
+    }
+}
+
 
 export async function getAnalysis(extractedData: string): Promise<{ data: AnalyzeKeyStatsOutput | null, error: string | null }> {
     if (!extractedData) {

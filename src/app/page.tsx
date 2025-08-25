@@ -1,8 +1,9 @@
+
 'use client';
 
 import { useState, useMemo, useRef, useEffect } from 'react';
 import type { ChangeEvent } from 'react';
-import { getAnalysis } from './actions';
+import { getAnalysis, handleCrawl } from './actions';
 import { saveRacesToDb } from '@/lib/firebase/firestore-client'; // Import client-side save function
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
@@ -11,7 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Horse } from '@/components/icons';
 import { DataTable } from '@/components/data-table';
-import { UploadCloud, FileText, Wand2, Loader2, AlertCircle, ToggleLeft, ToggleRight, BrainCircuit, Image as ImageIcon, Database, Eye } from 'lucide-react';
+import { UploadCloud, FileText, Wand2, Loader2, AlertCircle, ToggleLeft, ToggleRight, BrainCircuit, Image as ImageIcon, Database, Eye, Globe } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
@@ -347,6 +348,7 @@ export default function Home() {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [imageUris, setImageUris] = useState<string[]>([]);
   const [raceDate, setRaceDate] = useState<string | null>(null);
+  const [crawlUrl, setCrawlUrl] = useState<string>('');
   
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
@@ -358,15 +360,19 @@ export default function Home() {
     }
   }, []);
 
+  const resetState = () => {
+      setError(null);
+      setExtractedData(null);
+      setAnalysis(null);
+      setImageUris([]);
+  }
+
   const handleFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (file) {
       setFileName(file.name);
       setSelectedFile(file);
-      setError(null);
-      setExtractedData(null);
-      setAnalysis(null);
-      setImageUris([]); 
+      resetState();
 
       const dateMatch = file.name.match(/^(\d{8})/);
       if (dateMatch && dateMatch[1]) {
@@ -381,7 +387,7 @@ export default function Home() {
     }
   };
 
-  const handleFormSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+  const handlePdfSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
     if (!selectedFile) {
@@ -391,10 +397,7 @@ export default function Home() {
     }
 
     setIsProcessing(true);
-    setError(null);
-    setExtractedData(null);
-    setAnalysis(null);
-    setImageUris([]);
+    resetState();
 
     try {
         const { data, imageUris: generatedUris } = await extractStructuredDataFromPdf(selectedFile, raceDate);
@@ -415,6 +418,30 @@ export default function Home() {
     } finally {
         setIsProcessing(false);
     }
+  };
+
+  const handleCrawlSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!crawlUrl) {
+      setError('URLを入力してください。');
+      toast({ variant: 'destructive', title: 'エラー', description: 'URLが入力されていません。' });
+      return;
+    }
+    
+    setIsProcessing(true);
+    resetState();
+
+    const result = await handleCrawl(crawlUrl);
+
+    if (result.error) {
+        setError(result.error);
+        toast({ variant: 'destructive', title: 'クローリングエラー', description: result.error });
+    } else {
+        setExtractedData(result.data);
+        toast({ title: 'クローリング成功', description: 'netkeibaからデータを取得しました。' });
+    }
+
+    setIsProcessing(false);
   };
   
   const handleAnalysisClick = async () => {
@@ -482,7 +509,7 @@ export default function Home() {
       });
     } catch (e) {
       const errorMessage = e instanceof Error ? e.message : String(e);
-      setError(`クライアントエラー: ${errorMessage}`);
+      setError(`データベース保存中にエラーが発生しました: ${errorMessage}`);
       toast({
         variant: 'destructive',
         title: 'クライアントエラー',
@@ -497,10 +524,16 @@ export default function Home() {
     if (!extractedData?.races) return null;
     return extractedData.races.map(race => {
       const { ...raceInfo } = race;
-      return {
-        ...raceInfo,
-        position: race.position ? `x: ${Math.round(race.position.x)}, y: ${Math.round(race.position.y)}` : '-',
-      };
+      // Position is not available in crawled data, so handle it gracefully.
+      if (race.position) {
+        return {
+          ...raceInfo,
+          position: `x: ${Math.round(race.position.x)}, y: ${Math.round(race.position.y)}`,
+        };
+      }
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { position, ...rest } = raceInfo;
+      return rest;
     });
   }, [extractedData]);
 
@@ -523,7 +556,7 @@ export default function Home() {
             競馬アナライザー
           </h1>
           <p className="mx-auto mt-2 max-w-xl text-muted-foreground md:text-lg">
-            PDFの競馬新聞をアップロードして、AIによるレース分析を瞬時に取得。
+            PDFの競馬新聞をアップロード、またはnetkeibaから直接データを取得して、AIによるレース分析を瞬時に取得。
           </p>
           <Button asChild variant="ghost" className="mt-2">
             <Link href="/races">
@@ -542,47 +575,77 @@ export default function Home() {
         )}
         
         <Card className="shadow-lg">
-          <form onSubmit={handleFormSubmit}>
-            <CardHeader>
-              <CardTitle>1. PDFのアップロード</CardTitle>
-              <CardDescription>お持ちの競馬新聞PDFファイルを選択してください。</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div
-                className="flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-border p-10 text-center hover:border-primary/50"
-                onClick={() => fileInputRef.current?.click()}
-              >
-                <UploadCloud className="h-12 w-12 text-muted-foreground" />
-                <p className="mt-4 font-semibold">クリックしてアップロード、またはドラッグ＆ドロップ</p>
-                <p className="text-sm text-muted-foreground">PDF形式のみ対応</p>
-                <Input
-                  ref={fileInputRef}
-                  type="file"
-                  name="pdf"
-                  className="hidden"
-                  accept="application/pdf"
-                  onChange={handleFileChange}
-                />
-              </div>
-              {fileName && (
-                <div className="mt-4 flex items-center justify-center rounded-md border bg-secondary/50 p-3 text-sm">
-                  <FileText className="mr-2 h-5 w-5 text-primary" />
-                  <span className="font-medium">{fileName}</span>
-                  {raceDate && <span className="ml-4 font-mono text-xs text-muted-foreground">({raceDate})</span>}
-                </div>
-              )}
-            </CardContent>
-            <CardFooter>
-              <Button type="submit" className="w-full" disabled={isProcessing || !fileName}>
-                {isProcessing ? (
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                ) : (
-                  <Wand2 className="mr-2 h-4 w-4" />
-                )}
-                {isProcessing ? 'データを抽出中...' : 'データを抽出'}
-              </Button>
-            </CardFooter>
-          </form>
+            <Tabs defaultValue="pdf" className="w-full">
+                <CardHeader>
+                    <TabsList className="grid w-full grid-cols-2">
+                      <TabsTrigger value="pdf"><UploadCloud className="mr-2"/>PDFから入力</TabsTrigger>
+                      <TabsTrigger value="crawl"><Globe className="mr-2"/>Netkeibaからクローリング</TabsTrigger>
+                    </TabsList>
+                </CardHeader>
+              <TabsContent value="pdf">
+                <form onSubmit={handlePdfSubmit}>
+                  <CardContent>
+                    <CardDescription className="mb-4 text-center">お持ちの競馬新聞PDFファイルを選択してください。</CardDescription>
+                    <div
+                      className="flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-border p-10 text-center hover:border-primary/50"
+                      onClick={() => fileInputRef.current?.click()}
+                    >
+                      <UploadCloud className="h-12 w-12 text-muted-foreground" />
+                      <p className="mt-4 font-semibold">クリックしてアップロード、またはドラッグ＆ドロップ</p>
+                      <p className="text-sm text-muted-foreground">PDF形式のみ対応</p>
+                      <Input
+                        ref={fileInputRef}
+                        type="file"
+                        name="pdf"
+                        className="hidden"
+                        accept="application/pdf"
+                        onChange={handleFileChange}
+                      />
+                    </div>
+                    {fileName && (
+                      <div className="mt-4 flex items-center justify-center rounded-md border bg-secondary/50 p-3 text-sm">
+                        <FileText className="mr-2 h-5 w-5 text-primary" />
+                        <span className="font-medium">{fileName}</span>
+                        {raceDate && <span className="ml-4 font-mono text-xs text-muted-foreground">({raceDate})</span>}
+                      </div>
+                    )}
+                  </CardContent>
+                  <CardFooter>
+                    <Button type="submit" className="w-full" disabled={isProcessing || !fileName}>
+                      {isProcessing ? (
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      ) : (
+                        <Wand2 className="mr-2 h-4 w-4" />
+                      )}
+                      {isProcessing ? 'データを抽出中...' : 'データを抽出'}
+                    </Button>
+                  </CardFooter>
+                </form>
+              </TabsContent>
+               <TabsContent value="crawl">
+                 <form onSubmit={handleCrawlSubmit}>
+                    <CardContent>
+                        <CardDescription className="mb-4 text-center">netkeiba.comの出馬表ページのURLを入力してください。</CardDescription>
+                        <Input 
+                            type="url"
+                            placeholder="例: https://race.netkeiba.com/race/shutuba.html?race_id=..."
+                            value={crawlUrl}
+                            onChange={(e) => setCrawlUrl(e.target.value)}
+                        />
+                    </CardContent>
+                    <CardFooter>
+                      <Button type="submit" className="w-full" disabled={isProcessing || !crawlUrl}>
+                        {isProcessing ? (
+                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        ) : (
+                          <Globe className="mr-2 h-4 w-4" />
+                        )}
+                        {isProcessing ? 'データを取得中...' : 'クローリング実行'}
+                      </Button>
+                    </CardFooter>
+                 </form>
+               </TabsContent>
+            </Tabs>
         </Card>
 
         {isProcessing && (
@@ -591,7 +654,7 @@ export default function Home() {
                     <div className="flex items-center space-x-4">
                         <Loader2 className="h-8 w-8 animate-spin text-primary" />
                         <div>
-                            <p className="font-semibold">PDFを解析し、テキストを抽出しています...</p>
+                            <p className="font-semibold">データを処理しています...</p>
                             <p className="text-sm text-muted-foreground">これには少し時間がかかる場合があります。</p>
                         </div>
                     </div>
@@ -636,7 +699,7 @@ export default function Home() {
             <Card className="shadow-lg">
               <CardHeader>
                 <CardTitle>2. 抽出データ</CardTitle>
-                <CardDescription>PDFから直接抽出されたデータを確認・分析し、データベースに保存します。</CardDescription>
+                <CardDescription>抽出されたデータを確認・分析し、データベースに保存します。</CardDescription>
               </CardHeader>
               <CardContent>
                 <Tabs defaultValue={structuredData ? 'table' : 'text'} className="w-full">

@@ -2,7 +2,7 @@
 'use server';
 
 /**
- * @fileOverview A flow for scraping available race dates for a given month from netkeiba.
+ * @fileOverview A flow for scraping available race dates, courses, and graded races for a given month from netkeiba.
  *
  * - getRaceDatesByMonth - A function that scrapes netkeiba for a given year and month.
  * - GetRaceDatesByMonthInput - The input type for the function.
@@ -19,11 +19,19 @@ const GetRaceDatesByMonthInputSchema = z.object({
   month: z.string().describe('The month (1-12).'),
 });
 
+
+const RaceDayInfoSchema = z.object({
+  day: z.string().describe("The day of the month."),
+  courses: z.array(z.string()).describe("List of racecourses for that day."),
+  gradedRaces: z.array(z.string()).describe("List of graded races for that day."),
+});
+
 const GetRaceDatesByMonthOutputSchema = z.object({
-  days: z.array(z.string()).describe("An array of day numbers that have races."),
+  dates: z.array(RaceDayInfoSchema).describe("An array of objects containing day, courses, and graded races."),
   htmlContent: z.string().optional().describe("The raw HTML content of the crawled page for debugging."),
 });
 
+export type RaceDayInfo = z.infer<typeof RaceDayInfoSchema>;
 export type GetRaceDatesByMonthInput = z.infer<typeof GetRaceDatesByMonthInputSchema>;
 export type GetRaceDatesByMonthOutput = z.infer<typeof GetRaceDatesByMonthOutputSchema>;
 
@@ -57,21 +65,28 @@ const getRaceDatesByMonthFlow = ai.defineFlow(
         const decodedHtml = decoder.decode(html);
 
         const $ = cheerio.load(decodedHtml);
-        const availableDays: string[] = [];
+        const availableDates: RaceDayInfo[] = [];
+        const processedDays: string[] = [];
         
         // Find all anchor tags within the calendar that have an href
         $('.Race_Calendar_Main a[href]').each((i, el) => {
             const href = $(el).attr('href');
             if (href) {
                 try {
-                    // Extract the kaisai_date from the URL
                     const urlParams = new URLSearchParams(href.split('?')[1]);
                     const kaisaiDate = urlParams.get('kaisai_date');
                     if (kaisaiDate) {
-                        // The date is in YYYYMMDD format, extract the day part (last 2 chars)
                         const day = kaisaiDate.substring(6, 8);
-                        if (day && !availableDays.includes(day)) {
-                            availableDays.push(day);
+                        if (day && !processedDays.includes(day)) {
+                            const courses = $(el).find('.JyoName').map((_, courseEl) => $(courseEl).text()).get();
+                            const gradedRaces = $(el).find('.JusyoRace span').map((_, raceEl) => $(raceEl).text()).get();
+
+                            availableDates.push({
+                                day,
+                                courses,
+                                gradedRaces
+                            });
+                            processedDays.push(day);
                         }
                     }
                 } catch (e) {
@@ -80,9 +95,8 @@ const getRaceDatesByMonthFlow = ai.defineFlow(
             }
         });
 
-        console.log(`Found ${availableDays.length} available race days for ${year}-${month}.`);
-        // Use Set to ensure uniqueness just in case, then convert back to array
-        return { days: [...new Set(availableDays)], htmlContent: decodedHtml };
+        console.log(`Found ${availableDates.length} available race days for ${year}-${month}.`);
+        return { dates: availableDates, htmlContent: decodedHtml };
 
     } catch (error) {
       console.error('Error during date fetching or parsing:', error);
@@ -93,4 +107,3 @@ const getRaceDatesByMonthFlow = ai.defineFlow(
     }
   }
 );
-

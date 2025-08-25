@@ -12,7 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Horse } from '@/components/icons';
 import { DataTable } from '@/components/data-table';
-import { UploadCloud, FileText, Wand2, Loader2, AlertCircle, ToggleLeft, ToggleRight, BrainCircuit, Image as ImageIcon, Database, Eye, Globe, Search, CalendarDays, ListOrdered, CalendarCheck, Code } from 'lucide-react';
+import { UploadCloud, FileText, Wand2, Loader2, AlertCircle, ToggleLeft, ToggleRight, BrainCircuit, Image as ImageIcon, Database, Eye, Globe, Search, CalendarDays, ListOrdered, CalendarCheck, Code, Star } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
@@ -22,6 +22,8 @@ import type { PDFPageProxy, TextItem, TextContent, PDFDocumentProxy } from 'pdfj
 import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from '@/components/ui/carousel';
 import Link from 'next/link';
 import type { RaceCourse } from '@/ai/flows/get-race-courses-by-date';
+import type { RaceDayInfo } from '@/ai/flows/get-race-dates-by-month';
+import { Badge } from '@/components/ui/badge';
 
 type Analysis = {
   analysis: string;
@@ -356,7 +358,7 @@ export default function Home() {
   const [crawlYear, setCrawlYear] = useState<string>(new Date().getFullYear().toString());
   const [crawlMonth, setCrawlMonth] = useState<string>((new Date().getMonth() + 1).toString());
   const [crawlDay, setCrawlDay] = useState<string>('');
-  const [availableDays, setAvailableDays] = useState<string[] | null>(null);
+  const [availableDates, setAvailableDates] = useState<RaceDayInfo[] | null>(null);
   const [raceCourses, setRaceCourses] = useState<RaceCourse[] | null>(null);
   const [debugHtml, setDebugHtml] = useState<string | null>(null);
 
@@ -370,7 +372,7 @@ export default function Home() {
       setAnalysis(null);
       setImageUris([]);
       setRaceCourses(null);
-      setAvailableDays(null);
+      setAvailableDates(null);
       setCrawlDay('');
       setDebugHtml(null);
   }, []);
@@ -388,7 +390,7 @@ export default function Home() {
   const fetchAvailableDays = useCallback(async (year: string, month: string) => {
     if (!year || !month) return;
     setIsProcessingDates(true);
-    setAvailableDays(null);
+    setAvailableDates(null);
     setCrawlDay('');
     setRaceCourses(null);
     setDebugHtml(null);
@@ -398,7 +400,7 @@ export default function Home() {
       setError(result.error);
       toast({ variant: 'destructive', title: '開催日取得エラー', description: result.error });
     } else {
-      setAvailableDays(result.data?.days || []);
+      setAvailableDates(result.data?.dates || []);
       setDebugHtml(result.data?.htmlContent || null);
     }
     setIsProcessingDates(false);
@@ -624,7 +626,7 @@ export default function Home() {
   const iframeSrcDoc = useMemo(() => {
       if (!debugHtml) return undefined;
       // Add meta tag to prevent garbled text in iframe
-      return `<meta charset="UTF-8">${debugHtml}`;
+      return `<meta charset="EUC-JP">${debugHtml}`;
   }, [debugHtml]);
 
   return (
@@ -739,18 +741,30 @@ export default function Home() {
                                 <Loader2 className="h-4 w-4 animate-spin" />
                                 <span>開催日を読み込み中...</span>
                             </div>
-                        ) : availableDays && availableDays.length > 0 ? (
-                           <div className="grid grid-cols-4 sm:grid-cols-7 gap-2">
-                              {availableDays.map(day => (
+                        ) : availableDates && availableDates.length > 0 ? (
+                           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+                              {availableDates.map(dateInfo => (
                                 <Button 
-                                  key={day}
-                                  variant={crawlDay === day ? 'default' : 'outline'}
+                                  key={dateInfo.day}
+                                  variant={crawlDay === dateInfo.day ? 'default' : 'outline'}
                                   onClick={() => {
                                     setRaceCourses(null);
-                                    setCrawlDay(day);
+                                    setCrawlDay(dateInfo.day);
                                   }}
+                                  className="h-auto py-2 flex flex-col items-start text-left"
                                 >
-                                  {day}
+                                  <span className="font-bold text-lg">{dateInfo.day}</span>
+                                  <div className="text-xs text-muted-foreground">{dateInfo.courses.join(', ')}</div>
+                                  {dateInfo.gradedRaces.length > 0 && (
+                                     <div className="mt-1 flex flex-wrap gap-1">
+                                        {dateInfo.gradedRaces.map(race => (
+                                           <Badge key={race} variant="secondary" className="text-xs px-1.5 py-0.5 bg-yellow-200 text-yellow-800">
+                                               <Star className="mr-1 h-3 w-3"/>
+                                               {race}
+                                           </Badge>
+                                        ))}
+                                     </div>
+                                  )}
                                 </Button>
                               ))}
                            </div>

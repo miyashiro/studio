@@ -55,12 +55,11 @@ const getRaceDatesByMonthFlow = ai.defineFlow(
         const { data: html } = await axios.get(url, {
             headers: {
                 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36',
-                'Accept-Charset': 'EUC-JP;q=0.9,UTF-8;q=0.8,*;q=0.7'
+                'Accept-Charset': 'EUC-JP'
             },
             responseType: 'arraybuffer',
         });
         
-        // EUC-JP is the character encoding for netkeiba.com
         const decoder = new TextDecoder('euc-jp');
         const decodedHtml = decoder.decode(html);
 
@@ -68,7 +67,6 @@ const getRaceDatesByMonthFlow = ai.defineFlow(
         const availableDates: RaceDayInfo[] = [];
         const processedDays: string[] = [];
         
-        // Find all anchor tags within the calendar that have an href
         $('.Race_Calendar_Main a[href]').each((i, el) => {
             const href = $(el).attr('href');
             if (href) {
@@ -76,10 +74,10 @@ const getRaceDatesByMonthFlow = ai.defineFlow(
                     const urlParams = new URLSearchParams(href.split('?')[1]);
                     const kaisaiDate = urlParams.get('kaisai_date');
                     if (kaisaiDate) {
-                        const day = kaisaiDate.substring(6, 8);
+                        const day = kaisaiDate.substring(6, 8).replace(/^0/, ''); // Remove leading zero
                         if (day && !processedDays.includes(day)) {
                             const courses = $(el).find('.JyoName').map((_, courseEl) => $(courseEl).text()).get();
-                            const gradedRaces = $(el).find('.JusyoRace span').map((_, raceEl) => $(raceEl).text()).get();
+                            const gradedRaces = $(el).find('.JName').map((_, raceEl) => $(raceEl).text()).get();
 
                             availableDates.push({
                                 day,

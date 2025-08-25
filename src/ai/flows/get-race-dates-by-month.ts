@@ -47,7 +47,10 @@ const getRaceDatesByMonthFlow = ai.defineFlow(
         const { data: html } = await axios.get(url, {
             headers: {
                 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36'
-            }
+            },
+            // Specify response encoding to prevent garbled text
+            responseEncoding: 'utf8',
+            transformResponse: (data) => data, // prevent axios from parsing JSON
         });
 
         const $ = cheerio.load(html);
@@ -56,13 +59,17 @@ const getRaceDatesByMonthFlow = ai.defineFlow(
         $('.RaceList_Calendar a.kaisai_Date').each((i, el) => {
             const href = $(el).attr('href');
             if (href) {
-                const urlParams = new URLSearchParams(href.split('?')[1]);
-                const kaisaiDate = urlParams.get('kaisai_date');
-                if (kaisaiDate) {
-                    const day = kaisaiDate.substring(6, 8);
-                    if (!availableDays.includes(day)) {
-                        availableDays.push(day);
+                try {
+                    const urlParams = new URLSearchParams(href.split('?')[1]);
+                    const kaisaiDate = urlParams.get('kaisai_date');
+                    if (kaisaiDate) {
+                        const day = kaisaiDate.substring(6, 8);
+                        if (!availableDays.includes(day)) {
+                            availableDays.push(day);
+                        }
                     }
+                } catch (e) {
+                    console.error("Could not parse URL params from href: ", href, e);
                 }
             }
         });

@@ -47,59 +47,42 @@ const getRaceDatesByMonthFlow = ai.defineFlow(
         const { data: html } = await axios.get(url, {
             headers: {
                 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36',
-                // Add Accept-Charset to hint the server for correct encoding
-                'Accept-Charset': 'UTF-8,euc-jp;q=0.9,*;q=0.7'
+                'Accept-Charset': 'EUC-JP;q=0.9,UTF-8;q=0.8,*;q=0.7'
             },
-             // Let axios handle response decoding based on content-type header
             responseType: 'arraybuffer',
-            transformResponse: (data) => {
-              // iconv-lite is often used for this, but let's try a simpler approach first
-              // Since netkeiba uses EUC-JP, we need to decode it.
-              // A simple browser-side TextDecoder might not be available server-side.
-              // Let's rely on axios's ability to handle this.
-              // Forcing UTF-8 decoding if axios fails.
-              const buffer = Buffer.from(data, 'binary');
-              try {
-                // Try decoding as EUC-JP first
-                const decoder = new TextDecoder('euc-jp');
-                return decoder.decode(buffer);
-              } catch(e) {
-                // Fallback to UTF-8
-                 return buffer.toString('utf8');
-              }
-            }
         });
+        
+        // EUC-JP is the character encoding for netkeiba.com
+        const decoder = new TextDecoder('euc-jp');
+        const decodedHtml = decoder.decode(html);
 
-        const $ = cheerio.load(html);
+        const $ = cheerio.load(decodedHtml);
         const availableDays: string[] = [];
         
-        // The selector should target the links within the calendar that represent a race day.
-        $('a.kaisai_Date, a.Today_On').each((i, el) => {
+        // Find all anchor tags within the calendar that have an href
+        $('.Race_Calendar_Main a[href]').each((i, el) => {
             const href = $(el).attr('href');
             if (href) {
                 try {
+                    // Extract the kaisai_date from the URL
                     const urlParams = new URLSearchParams(href.split('?')[1]);
                     const kaisaiDate = urlParams.get('kaisai_date');
                     if (kaisaiDate) {
+                        // The date is in YYYYMMDD format, extract the day part (last 2 chars)
                         const day = kaisaiDate.substring(6, 8);
-                        if (!availableDays.includes(day)) {
+                        if (day && !availableDays.includes(day)) {
                             availableDays.push(day);
                         }
                     }
                 } catch (e) {
                     console.error("Could not parse URL params from href: ", href, e);
                 }
-            } else {
-                 // For Today_On, there might not be an href, but the text content is the day
-                 const dayText = $(el).text().trim();
-                 if (dayText && /^\d+$/.test(dayText) && !availableDays.includes(dayText)) {
-                     availableDays.push(dayText);
-                 }
             }
         });
 
         console.log(`Found ${availableDays.length} available race days for ${year}-${month}.`);
-        return { days: [...new Set(availableDays)], htmlContent: html }; // Use Set to ensure uniqueness
+        // Use Set to ensure uniqueness just in case, then convert back to array
+        return { days: [...new Set(availableDays)], htmlContent: decodedHtml };
 
     } catch (error) {
       console.error('Error during date fetching or parsing:', error);
@@ -110,3 +93,4 @@ const getRaceDatesByMonthFlow = ai.defineFlow(
     }
   }
 );
+

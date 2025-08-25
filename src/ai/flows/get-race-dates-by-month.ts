@@ -21,6 +21,7 @@ const GetRaceDatesByMonthInputSchema = z.object({
 
 const GetRaceDatesByMonthOutputSchema = z.object({
   days: z.array(z.string()).describe("An array of day numbers that have races."),
+  htmlContent: z.string().optional().describe("The raw HTML content of the crawled page for debugging."),
 });
 
 export type GetRaceDatesByMonthInput = z.infer<typeof GetRaceDatesByMonthInputSchema>;
@@ -67,7 +68,7 @@ const getRaceDatesByMonthFlow = ai.defineFlow(
         });
         
         console.log(`Found ${availableDays.length} available race days for ${year}-${month}.`);
-        return { days: availableDays };
+        return { days: availableDays, htmlContent: html };
 
     } catch (error) {
       console.error('Error during date fetching or parsing:', error);

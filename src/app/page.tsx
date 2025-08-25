@@ -12,7 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Horse } from '@/components/icons';
 import { DataTable } from '@/components/data-table';
-import { UploadCloud, FileText, Wand2, Loader2, AlertCircle, ToggleLeft, ToggleRight, BrainCircuit, Image as ImageIcon, Database, Eye, Globe, Search, CalendarDays, ListOrdered, CalendarCheck } from 'lucide-react';
+import { UploadCloud, FileText, Wand2, Loader2, AlertCircle, ToggleLeft, ToggleRight, BrainCircuit, Image as ImageIcon, Database, Eye, Globe, Search, CalendarDays, ListOrdered, CalendarCheck, Code } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
@@ -101,7 +101,7 @@ const extractStructuredDataFromPdf = async (file: File, raceDate: string | null)
                                     visited[ny][nx] = true;
                                     minX = Math.min(minX, nx);
                                     minY = Math.min(minY, ny);
-                                    maxX = Math.max(maxX, nx);
+                                    maxX = Math.max(maxX, ny);
                                     maxY = Math.max(maxY, ny);
                                     queue.push([nx, ny]);
                                 }
@@ -358,6 +358,7 @@ export default function Home() {
   const [crawlDay, setCrawlDay] = useState<string>('');
   const [availableDays, setAvailableDays] = useState<string[] | null>(null);
   const [raceCourses, setRaceCourses] = useState<RaceCourse[] | null>(null);
+  const [debugHtml, setDebugHtml] = useState<string | null>(null);
 
 
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -371,6 +372,7 @@ export default function Home() {
       setRaceCourses(null);
       setAvailableDays(null);
       setCrawlDay('');
+      setDebugHtml(null);
   }, []);
 
   const resetCrawlState = useCallback(() => {
@@ -380,6 +382,7 @@ export default function Home() {
       setImageUris([]);
       setRaceCourses(null);
       setCrawlDay('');
+      setDebugHtml(null);
   }, []);
 
   const fetchAvailableDays = useCallback(async (year: string, month: string) => {
@@ -388,6 +391,7 @@ export default function Home() {
     setAvailableDays(null);
     setCrawlDay('');
     setRaceCourses(null);
+    setDebugHtml(null);
 
     const result = await handleGetRaceDates({ year, month });
     if (result.error) {
@@ -395,6 +399,7 @@ export default function Home() {
       toast({ variant: 'destructive', title: '開催日取得エラー', description: result.error });
     } else {
       setAvailableDays(result.data?.days || []);
+      setDebugHtml(result.data?.htmlContent || null);
     }
     setIsProcessingDates(false);
   }, [toast]);
@@ -763,7 +768,7 @@ export default function Home() {
             </Tabs>
         </Card>
         
-        { (isProcessing || isProcessingCourses || isProcessingDates) && !raceCourses && !extractedData && (
+        { (isProcessing || isProcessingCourses || isProcessingDates) && !raceCourses && !extractedData && !debugHtml && (
             <Card>
                 <CardContent className="p-6">
                     <div className="flex items-center space-x-4">
@@ -773,6 +778,18 @@ export default function Home() {
                             <p className="text-sm text-muted-foreground">これには少し時間がかかる場合があります。</p>
                         </div>
                     </div>
+                </CardContent>
+            </Card>
+        )}
+
+        { debugHtml && (
+             <Card>
+                <CardHeader>
+                    <CardTitle className="flex items-center"><Code className="mr-2 h-5 w-5"/>デバッグ用HTMLプレビュー</CardTitle>
+                    <CardDescription>クローリングで取得したページのHTMLソースです。開催日のリンクが正しく取得できているか確認してください。</CardDescription>
+                </CardHeader>
+                <CardContent>
+                    <iframe srcDoc={debugHtml} className="w-full h-96 border rounded-md"/>
                 </CardContent>
             </Card>
         )}

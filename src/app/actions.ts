@@ -1,13 +1,12 @@
 
 'use server';
 
-// This flow is no longer used for primary data extraction.
-// import { extractDataFromImages } from '@/ai/flows/extract-data-from-images';
 import { analyzeKeyStats } from '@/ai/flows/analyze-key-stats';
 import { crawlNetkeiba } from '@/ai/flows/crawl-netkeiba';
-// This type can still be used as it defines the data structure.
-import type { ExtractDataOutput, RaceInfo } from '@/ai/flows/extract-data-from-images';
+import { getRaceCoursesByDate } from '@/ai/flows/get-race-courses-by-date';
+import type { ExtractDataOutput } from '@/ai/flows/extract-data-from-images';
 import type { AnalyzeKeyStatsOutput } from '@/ai/flows/analyze-key-stats';
+import type { RaceCourse, GetRaceCoursesByDateOutput } from '@/ai/flows/get-race-courses-by-date';
 
 
 export async function testAction(): Promise<{ message: string }> {
@@ -15,38 +14,33 @@ export async function testAction(): Promise<{ message: string }> {
     return { message: "サーバーアクションは正常に動作しています！" };
 }
 
-
-// This server action is no longer needed as extraction happens on the client.
-/*
-export async function handlePdfUpload(imageUris: string[]): Promise<{ data: ExtractDataOutput | null, error: string | null }> {
-    if (!imageUris || imageUris.length === 0) {
-        return { data: null, error: "画像データがありません。" };
-    }
-
-    try {
-        // The `extractDataFromImages` flow is deprecated.
-        const result = await extractDataFromImages({ imageDataUris: imageUris });
-        return { data: result, error: null };
-    } catch (e) {
-        console.error('handlePdfUpload Error:', e);
-        const errorMessage = e instanceof Error ? e.message : String(e);
-        return { data: null, error: `画像データ抽出中にエラーが発生しました: ${errorMessage}` };
-    }
-}
-*/
-
-export async function handleCrawl(url: string): Promise<{ data: ExtractDataOutput | null, error: string | null }> {
-    if (!url) {
+export async function handleCrawlRaces(urls: string[]): Promise<{ data: ExtractDataOutput | null, error: string | null }> {
+    if (!urls || urls.length === 0) {
         return { data: null, error: "URLが入力されていません。" };
     }
 
     try {
-        const result = await crawlNetkeiba({ url });
+        const result = await crawlNetkeiba({ urls });
         return { data: result, error: null };
     } catch (e) {
-        console.error('handleCrawl Error:', e);
+        console.error('handleCrawlRaces Error:', e);
         const errorMessage = e instanceof Error ? e.message : String(e);
         return { data: null, error: `クローリング中にエラーが発生しました: ${errorMessage}` };
+    }
+}
+
+export async function handleGetCourses(date: { year: string, month: string, day: string }): Promise<{ data: GetRaceCoursesByDateOutput | null, error: string | null }> {
+    if (!date.year || !date.month || !date.day) {
+        return { data: null, error: "年月日をすべて入力してください。" };
+    }
+
+    try {
+        const result = await getRaceCoursesByDate(date);
+        return { data: result, error: null };
+    } catch (e) {
+        console.error('handleGetCourses Error:', e);
+        const errorMessage = e instanceof Error ? e.message : String(e);
+        return { data: null, error: `開催情報の取得中にエラーが発生しました: ${errorMessage}` };
     }
 }
 

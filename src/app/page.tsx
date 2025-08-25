@@ -3,7 +3,7 @@
 
 import { useState, useMemo, useRef, useEffect } from 'react';
 import type { ChangeEvent } from 'react';
-import { getAnalysis, handleCrawl } from './actions';
+import { getAnalysis, handleCrawlRaces, handleGetCourses } from './actions';
 import { saveRacesToDb } from '@/lib/firebase/firestore-client'; // Import client-side save function
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
@@ -12,7 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Horse } from '@/components/icons';
 import { DataTable } from '@/components/data-table';
-import { UploadCloud, FileText, Wand2, Loader2, AlertCircle, ToggleLeft, ToggleRight, BrainCircuit, Image as ImageIcon, Database, Eye, Globe } from 'lucide-react';
+import { UploadCloud, FileText, Wand2, Loader2, AlertCircle, ToggleLeft, ToggleRight, BrainCircuit, Image as ImageIcon, Database, Eye, Globe, Search, CalendarDays, ListOrdered } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
@@ -21,10 +21,12 @@ import * as pdfjs from 'pdfjs-dist';
 import type { PDFPageProxy, TextItem, TextContent, PDFDocumentProxy } from 'pdfjs-dist/types/src/display/api';
 import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from '@/components/ui/carousel';
 import Link from 'next/link';
+import type { RaceCourse } from '@/ai/flows/get-race-courses-by-date';
 
 type Analysis = {
   analysis: string;
 } | null;
+
 
 const isWithinBox = (item: TextItem, box: { x: number; y: number; width: number; height: number; }, viewport: {width: number, height: number, scale: number}) => {
     const itemX1 = item.transform[4] * viewport.scale;
@@ -339,6 +341,7 @@ const extractStructuredDataFromPdf = async (file: File, raceDate: string | null)
 
 export default function Home() {
   const [isProcessing, setIsProcessing] = useState(false);
+  const [isProcessingCourses, setIsProcessingCourses] = useState(false);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [extractedData, setExtractedData] = useState<ExtractDataOutput | null>(null);
@@ -348,8 +351,13 @@ export default function Home() {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [imageUris, setImageUris] = useState<string[]>([]);
   const [raceDate, setRaceDate] = useState<string | null>(null);
-  const [crawlUrl, setCrawlUrl] = useState<string>('');
   
+  const [crawlYear, setCrawlYear] = useState<string>(new Date().getFullYear().toString());
+  const [crawlMonth, setCrawlMonth] = useState<string>((new Date().getMonth() + 1).toString());
+  const [crawlDay, setCrawlDay] = useState<string>(new Date().getDate().toString());
+  const [raceCourses, setRaceCourses] = useState<RaceCourse[] | null>(null);
+
+
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
 
@@ -365,6 +373,7 @@ export default function Home() {
       setExtractedData(null);
       setAnalysis(null);
       setImageUris([]);
+      setRaceCourses(null);
   }
 
   const handleFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
@@ -419,19 +428,41 @@ export default function Home() {
         setIsProcessing(false);
     }
   };
-
-  const handleCrawlSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+  
+  const handleGetCoursesSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!crawlUrl) {
-      setError('URLを入力してください。');
-      toast({ variant: 'destructive', title: 'エラー', description: 'URLが入力されていません。' });
+    setIsProcessingCourses(true);
+    resetState();
+
+    const result = await handleGetCourses({ year: crawlYear, month: crawlMonth, day: crawlDay });
+
+    if(result.error) {
+        setError(result.error);
+        toast({ variant: 'destructive', title: '開催情報取得エラー', description: result.error });
+    } else if (result.data && result.data.courses.length > 0) {
+        setRaceCourses(result.data.courses);
+        toast({ title: '開催情報取得成功', description: `${result.data.courses.length}件の競馬場が見つかりました。` });
+    } else {
+        setRaceCourses([]);
+        toast({ title: '開催情報なし', description: '指定された日付に開催されるレースはありませんでした。' });
+    }
+
+    setIsProcessingCourses(false);
+  }
+
+  const handleCrawlSubmit = async (raceLinks: string[]) => {
+    if (!raceLinks || raceLinks.length === 0) {
+      setError('クローリング対象のURLがありません。');
+      toast({ variant: 'destructive', title: 'エラー', description: 'URLがありません。' });
       return;
     }
     
     setIsProcessing(true);
-    resetState();
-
-    const result = await handleCrawl(crawlUrl);
+    setExtractedData(null);
+    setAnalysis(null);
+    setError(null);
+    
+    const result = await handleCrawlRaces(raceLinks);
 
     if (result.error) {
         setError(result.error);
@@ -621,32 +652,46 @@ export default function Home() {
                 </form>
               </TabsContent>
                <TabsContent value="crawl">
-                 <form onSubmit={handleCrawlSubmit}>
+                 <form onSubmit={handleGetCoursesSubmit}>
                     <CardContent>
-                        <CardDescription className="mb-4 text-center">netkeiba.comの出馬表ページのURLを入力してください。</CardDescription>
-                        <Input 
-                            type="url"
-                            placeholder="例: https://race.netkeiba.com/race/shutuba.html?race_id=..."
-                            value={crawlUrl}
-                            onChange={(e) => setCrawlUrl(e.target.value)}
-                        />
+                        <CardDescription className="mb-4 text-center">開催日を指定して、開催される競馬場を検索します。</CardDescription>
+                        <div className="flex flex-col sm:flex-row gap-2">
+                           <Input 
+                                type="number"
+                                placeholder="年"
+                                value={crawlYear}
+                                onChange={(e) => setCrawlYear(e.target.value)}
+                            />
+                             <Input 
+                                type="number"
+                                placeholder="月"
+                                value={crawlMonth}
+                                onChange={(e) => setCrawlMonth(e.target.value)}
+                            />
+                             <Input 
+                                type="number"
+                                placeholder="日"
+                                value={crawlDay}
+                                onChange={(e) => setCrawlDay(e.target.value)}
+                            />
+                        </div>
                     </CardContent>
                     <CardFooter>
-                      <Button type="submit" className="w-full" disabled={isProcessing || !crawlUrl}>
-                        {isProcessing ? (
+                      <Button type="submit" className="w-full" disabled={isProcessingCourses || isProcessing}>
+                        {isProcessingCourses ? (
                           <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                         ) : (
-                          <Globe className="mr-2 h-4 w-4" />
+                          <Search className="mr-2 h-4 w-4" />
                         )}
-                        {isProcessing ? 'データを取得中...' : 'クローリング実行'}
+                        {isProcessingCourses ? '検索中...' : '開催場所を検索'}
                       </Button>
                     </CardFooter>
                  </form>
                </TabsContent>
             </Tabs>
         </Card>
-
-        {isProcessing && (
+        
+        { (isProcessing || isProcessingCourses) && (
             <Card>
                 <CardContent className="p-6">
                     <div className="flex items-center space-x-4">
@@ -659,6 +704,41 @@ export default function Home() {
                 </CardContent>
             </Card>
         )}
+        
+        { raceCourses && !isProcessing && (
+            <Card>
+                <CardHeader>
+                    <CardTitle>開催競馬場一覧</CardTitle>
+                    <CardDescription>{crawlYear}年{crawlMonth}月{crawlDay}日に開催される競馬場の一覧です。</CardDescription>
+                </CardHeader>
+                <CardContent>
+                    {raceCourses.length > 0 ? (
+                        <ul className="space-y-3">
+                           {raceCourses.map((course) => (
+                               <li key={course.name} className="flex flex-col sm:flex-row items-center justify-between p-3 bg-secondary/50 rounded-md">
+                                   <div className="flex items-center">
+                                       <CalendarDays className="mr-3 h-5 w-5 text-primary" />
+                                       <span className="font-bold">{course.name}</span>
+                                       <span className="ml-4 text-sm text-muted-foreground">({course.raceCount} レース)</span>
+                                   </div>
+                                   <Button 
+                                    className="mt-2 sm:mt-0 w-full sm:w-auto"
+                                    onClick={() => handleCrawlSubmit(course.raceLinks)}
+                                    disabled={isProcessing}
+                                   >
+                                        <ListOrdered className="mr-2 h-4 w-4" />
+                                        この競馬場の全レースを取得
+                                   </Button>
+                               </li>
+                           ))}
+                        </ul>
+                    ) : (
+                         <p className="p-4 text-center text-muted-foreground">指定された日付に開催されるレースはありませんでした。</p>
+                    )}
+                </CardContent>
+            </Card>
+        )}
+
 
         {imageUris.length > 0 && !isProcessing && (
             <Card>

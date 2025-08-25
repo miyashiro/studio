@@ -43,7 +43,7 @@ const RaceInfoSchema = z.object({
 
 // Input schema for the crawling flow
 const CrawlNetkeibaInputSchema = z.object({
-  url: z.string().url().describe('The URL of the netkeiba race card page to crawl.'),
+  urls: z.array(z.string().url()).describe('An array of URLs of the netkeiba race card pages to crawl.'),
 });
 export type CrawlNetkeibaInput = z.infer<typeof CrawlNetkeibaInputSchema>;
 
@@ -60,6 +60,68 @@ export async function crawlNetkeiba(input: CrawlNetkeibaInput): Promise<CrawlNet
   return crawlNetkeibaFlow(input);
 }
 
+const crawlSingleUrl = async (url: string): Promise<RaceInfo> => {
+    console.log(`Crawling URL: ${url}`);
+    const { data: html } = await axios.get(url, {
+        headers: {
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36'
+        }
+    });
+    const $ = cheerio.load(html);
+
+    const race: RaceInfo = {
+        racecourse_name: 'N/A',
+        race_number: 'N/A',
+        race_name: 'N/A',
+        track_type: 'N/A',
+        distance: 'N/A',
+        horses: [],
+        // position is not applicable for crawling
+    };
+
+    // Extract race title and details
+    const raceTitle = $('.RaceName').text().trim();
+    const raceData01 = $('.RaceData01').text().trim();
+    const raceData02 = $('.RaceData02').text().trim();
+
+    // Extract Race Name and Number
+    const raceNumberMatch = raceData01.match(/(\d+)R/);
+    race.race_number = raceNumberMatch ? `${raceNumberMatch[1]}R` : 'N/A';
+    race.race_name = raceTitle;
+    
+    // Extract Course and Distance from RaceData01
+    const courseMatch = raceData01.match(/(芝|ダ|障)\s*(\d+)m/);
+    if (courseMatch) {
+        race.track_type = courseMatch[1] === '障' ? '障害' : courseMatch[1];
+        race.distance = `${courseMatch[2]}m`;
+    }
+
+    // Extract Race Date and Course Name from RaceData02
+    const raceDateMatch = raceData02.match(/(\d{4})年(\d{1,2})月(\d{1,2})日/);
+    if (raceDateMatch) {
+        race.race_date = `${raceDateMatch[1]}-${raceDateMatch[2].padStart(2, '0')}-${raceDateMatch[3].padStart(2, '0')}`;
+    }
+    const courseNameMatch = raceData02.match(/\d回(.*?)\d日目/);
+    race.racecourse_name = courseNameMatch ? courseNameMatch[1] : 'N/A';
+
+    // Extract horse data
+    $('.HorseList .Horse_Info_Tr').each((i, el) => {
+         const horseName = $(el).find('.HorseName').text().trim();
+         const horseNumber = $(el).find('.Umaban').text().trim();
+        
+         if (horseName && horseNumber) {
+             const horse: HorseInfo = {
+                 horse_number: horseNumber,
+                 horse_name: horseName,
+             };
+             race.horses.push(horse);
+         }
+    });
+
+    console.log(`Crawled and parsed ${race.horses.length} horses for race ${race.race_name}.`);
+
+    return race;
+}
 
 // The Genkit flow implementation
 const crawlNetkeibaFlow = ai.defineFlow(
@@ -68,68 +130,19 @@ const crawlNetkeibaFlow = ai.defineFlow(
     inputSchema: CrawlNetkeibaInputSchema,
     outputSchema: CrawlNetkeibaOutputSchema,
   },
-  async ({ url }) => {
+  async ({ urls }) => {
     try {
-        console.log(`Crawling URL: ${url}`);
-        const { data: html } = await axios.get(url, {
-            headers: {
-                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36'
-            }
-        });
-        const $ = cheerio.load(html);
-
-        const race: RaceInfo = {
-            racecourse_name: 'N/A',
-            race_number: 'N/A',
-            race_name: 'N/A',
-            track_type: 'N/A',
-            distance: 'N/A',
-            horses: [],
-            // position is not applicable for crawling
-        };
-
-        // Extract race title and details
-        const raceTitle = $('.RaceName').text().trim();
-        const raceData01 = $('.RaceData01').text().trim();
-        const raceData02 = $('.RaceData02').text().trim();
-
-        // Extract Race Name and Number
-        const raceNumberMatch = raceData01.match(/(\d+)R/);
-        race.race_number = raceNumberMatch ? `${raceNumberMatch[1]}R` : 'N/A';
-        race.race_name = raceTitle;
+        const promises = urls.map(url => crawlSingleUrl(url));
+        const results = await Promise.all(promises);
         
-        // Extract Course and Distance from RaceData01
-        const courseMatch = raceData01.match(/(芝|ダ|障)\s*(\d+)m/);
-        if (courseMatch) {
-            race.track_type = courseMatch[1] === '障' ? '障害' : courseMatch[1];
-            race.distance = `${courseMatch[2]}m`;
-        }
-
-        // Extract Race Date and Course Name from RaceData02
-        const raceDateMatch = raceData02.match(/(\d{4})年(\d{1,2})月(\d{1,2})日/);
-        if (raceDateMatch) {
-            race.race_date = `${raceDateMatch[1]}-${raceDateMatch[2].padStart(2, '0')}-${raceDateMatch[3].padStart(2, '0')}`;
-        }
-        const courseNameMatch = raceData02.match(/\d回(.*?)\d日目/);
-        race.racecourse_name = courseNameMatch ? courseNameMatch[1] : 'N/A';
-
-        // Extract horse data
-        $('.HorseList .Horse_Info_Tr').each((i, el) => {
-             const horseName = $(el).find('.HorseName').text().trim();
-             const horseNumber = $(el).find('.Umaban').text().trim();
-            
-             if (horseName && horseNumber) {
-                 const horse: HorseInfo = {
-                     horse_number: horseNumber,
-                     horse_name: horseName,
-                 };
-                 race.horses.push(horse);
-             }
+        // Sort results by race number
+        results.sort((a, b) => {
+            const numA = a.race_number ? parseInt(a.race_number.replace('R', ''), 10) : 0;
+            const numB = b.race_number ? parseInt(b.race_number.replace('R', ''), 10) : 0;
+            return numA - numB;
         });
 
-        console.log(`Crawled and parsed ${race.horses.length} horses for race ${race.race_name}.`);
-
-        return { races: [race] };
+        return { races: results };
 
     } catch (error) {
       console.error('Error during crawling or parsing:', error);

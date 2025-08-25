@@ -1,9 +1,9 @@
 
 'use client';
 
-import { useState, useMemo, useRef, useEffect } from 'react';
+import { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import type { ChangeEvent } from 'react';
-import { getAnalysis, handleCrawlRaces, handleGetCourses } from './actions';
+import { getAnalysis, handleCrawlRaces, handleGetCourses, handleGetRaceDates } from './actions';
 import { saveRacesToDb } from '@/lib/firebase/firestore-client'; // Import client-side save function
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
@@ -12,7 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Horse } from '@/components/icons';
 import { DataTable } from '@/components/data-table';
-import { UploadCloud, FileText, Wand2, Loader2, AlertCircle, ToggleLeft, ToggleRight, BrainCircuit, Image as ImageIcon, Database, Eye, Globe, Search, CalendarDays, ListOrdered } from 'lucide-react';
+import { UploadCloud, FileText, Wand2, Loader2, AlertCircle, ToggleLeft, ToggleRight, BrainCircuit, Image as ImageIcon, Database, Eye, Globe, Search, CalendarDays, ListOrdered, CalendarCheck } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
@@ -341,6 +341,7 @@ const extractStructuredDataFromPdf = async (file: File, raceDate: string | null)
 
 export default function Home() {
   const [isProcessing, setIsProcessing] = useState(false);
+  const [isProcessingDates, setIsProcessingDates] = useState(false);
   const [isProcessingCourses, setIsProcessingCourses] = useState(false);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -354,27 +355,61 @@ export default function Home() {
   
   const [crawlYear, setCrawlYear] = useState<string>(new Date().getFullYear().toString());
   const [crawlMonth, setCrawlMonth] = useState<string>((new Date().getMonth() + 1).toString());
-  const [crawlDay, setCrawlDay] = useState<string>(new Date().getDate().toString());
+  const [crawlDay, setCrawlDay] = useState<string>('');
+  const [availableDays, setAvailableDays] = useState<string[] | null>(null);
   const [raceCourses, setRaceCourses] = useState<RaceCourse[] | null>(null);
 
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
 
-  useEffect(() => {
-    // Set up the worker source for pdf.js
-    if (typeof window !== 'undefined') {
-        pdfjs.GlobalWorkerOptions.workerSrc = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjs.version}/pdf.worker.min.js`;
-    }
-  }, []);
-
-  const resetState = () => {
+  const resetState = useCallback(() => {
       setError(null);
       setExtractedData(null);
       setAnalysis(null);
       setImageUris([]);
       setRaceCourses(null);
-  }
+      setAvailableDays(null);
+      setCrawlDay('');
+  }, []);
+
+  const resetCrawlState = useCallback(() => {
+      setError(null);
+      setExtractedData(null);
+      setAnalysis(null);
+      setImageUris([]);
+      setRaceCourses(null);
+      setCrawlDay('');
+  }, []);
+
+  const fetchAvailableDays = useCallback(async (year: string, month: string) => {
+    if (!year || !month) return;
+    setIsProcessingDates(true);
+    setAvailableDays(null);
+    setCrawlDay('');
+    setRaceCourses(null);
+
+    const result = await handleGetRaceDates({ year, month });
+    if (result.error) {
+      setError(result.error);
+      toast({ variant: 'destructive', title: '開催日取得エラー', description: result.error });
+    } else {
+      setAvailableDays(result.data?.days || []);
+    }
+    setIsProcessingDates(false);
+  }, [toast]);
+  
+  useEffect(() => {
+    fetchAvailableDays(crawlYear, crawlMonth);
+  }, [crawlYear, crawlMonth, fetchAvailableDays]);
+
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+        pdfjs.GlobalWorkerOptions.workerSrc = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjs.version}/pdf.worker.min.js`;
+    }
+  }, []);
+
 
   const handleFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -429,10 +464,16 @@ export default function Home() {
     }
   };
   
-  const handleGetCoursesSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  const handleGetCoursesSubmit = async () => {
+    if (!crawlDay) {
+        toast({ variant: 'destructive', title: 'エラー', description: '開催日を選択してください。' });
+        return;
+    }
     setIsProcessingCourses(true);
-    resetState();
+    setRaceCourses(null);
+    setExtractedData(null);
+    setAnalysis(null);
+    setError(null);
 
     const result = await handleGetCourses({ year: crawlYear, month: crawlMonth, day: crawlDay });
 
@@ -604,7 +645,7 @@ export default function Home() {
         )}
         
         <Card className="shadow-lg">
-            <Tabs defaultValue="pdf" className="w-full">
+            <Tabs defaultValue="pdf" className="w-full" onValueChange={resetState}>
                 <CardHeader>
                     <TabsList className="grid w-full grid-cols-2">
                       <TabsTrigger value="pdf"><UploadCloud className="mr-2"/>PDFから入力</TabsTrigger>
@@ -652,46 +693,77 @@ export default function Home() {
                 </form>
               </TabsContent>
                <TabsContent value="crawl">
-                 <form onSubmit={handleGetCoursesSubmit}>
-                    <CardContent>
-                        <CardDescription className="mb-4 text-center">開催日を指定して、開催される競馬場を検索します。</CardDescription>
+                 <CardContent className="space-y-4">
+                    <CardDescription className="text-center">開催年月日を指定して、レース情報を取得します。</CardDescription>
+                    
+                    {/* Year and Month Selection */}
+                    <div className="space-y-2">
+                        <p className="font-medium text-sm">1. 開催年月を選択</p>
                         <div className="flex flex-col sm:flex-row gap-2">
                            <Input 
                                 type="number"
                                 placeholder="年"
                                 value={crawlYear}
-                                onChange={(e) => setCrawlYear(e.target.value)}
+                                onChange={(e) => {
+                                  resetCrawlState();
+                                  setCrawlYear(e.target.value);
+                                }}
                             />
                              <Input 
                                 type="number"
                                 placeholder="月"
                                 value={crawlMonth}
-                                onChange={(e) => setCrawlMonth(e.target.value)}
-                            />
-                             <Input 
-                                type="number"
-                                placeholder="日"
-                                value={crawlDay}
-                                onChange={(e) => setCrawlDay(e.target.value)}
+                                onChange={(e) => {
+                                  resetCrawlState();
+                                  setCrawlMonth(e.target.value);
+                                }}
                             />
                         </div>
-                    </CardContent>
-                    <CardFooter>
-                      <Button type="submit" className="w-full" disabled={isProcessingCourses || isProcessing}>
-                        {isProcessingCourses ? (
-                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    </div>
+                    
+                    {/* Day Selection */}
+                    <div className="space-y-2">
+                      <p className="font-medium text-sm">2. 開催日を選択</p>
+                        {isProcessingDates ? (
+                            <div className="flex items-center space-x-2 text-sm text-muted-foreground">
+                                <Loader2 className="h-4 w-4 animate-spin" />
+                                <span>開催日を読み込み中...</span>
+                            </div>
+                        ) : availableDays && availableDays.length > 0 ? (
+                           <div className="grid grid-cols-4 sm:grid-cols-7 gap-2">
+                              {availableDays.map(day => (
+                                <Button 
+                                  key={day}
+                                  variant={crawlDay === day ? 'default' : 'outline'}
+                                  onClick={() => {
+                                    setRaceCourses(null);
+                                    setCrawlDay(day);
+                                  }}
+                                >
+                                  {day}
+                                </Button>
+                              ))}
+                           </div>
                         ) : (
-                          <Search className="mr-2 h-4 w-4" />
+                          <p className="text-sm text-muted-foreground text-center py-2">選択された月には開催がありません。</p>
                         )}
-                        {isProcessingCourses ? '検索中...' : '開催場所を検索'}
-                      </Button>
-                    </CardFooter>
-                 </form>
+                    </div>
+                 </CardContent>
+                 <CardFooter>
+                   <Button onClick={handleGetCoursesSubmit} className="w-full" disabled={!crawlDay || isProcessingCourses || isProcessing}>
+                     {isProcessingCourses ? (
+                       <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                     ) : (
+                       <Search className="mr-2 h-4 w-4" />
+                     )}
+                     {isProcessingCourses ? '検索中...' : '開催場所を検索'}
+                   </Button>
+                 </CardFooter>
                </TabsContent>
             </Tabs>
         </Card>
         
-        { (isProcessing || isProcessingCourses) && (
+        { (isProcessing || isProcessingCourses || isProcessingDates) && !raceCourses && !extractedData && (
             <Card>
                 <CardContent className="p-6">
                     <div className="flex items-center space-x-4">
@@ -708,7 +780,7 @@ export default function Home() {
         { raceCourses && !isProcessing && (
             <Card>
                 <CardHeader>
-                    <CardTitle>開催競馬場一覧</CardTitle>
+                    <CardTitle className="flex items-center"><CalendarCheck className="mr-2 h-5 w-5"/>開催競馬場一覧</CardTitle>
                     <CardDescription>{crawlYear}年{crawlMonth}月{crawlDay}日に開催される競馬場の一覧です。</CardDescription>
                 </CardHeader>
                 <CardContent>
@@ -776,7 +848,7 @@ export default function Home() {
           <div className="space-y-8">
             <Card className="shadow-lg">
               <CardHeader>
-                <CardTitle>2. 抽出データ</CardTitle>
+                <CardTitle>抽出データ</CardTitle>
                 <CardDescription>抽出されたデータを確認・分析し、データベースに保存します。</CardDescription>
               </CardHeader>
               <CardContent>

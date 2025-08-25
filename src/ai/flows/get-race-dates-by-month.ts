@@ -1,0 +1,80 @@
+
+'use server';
+
+/**
+ * @fileOverview A flow for scraping available race dates for a given month from netkeiba.
+ *
+ * - getRaceDatesByMonth - A function that scrapes netkeiba for a given year and month.
+ * - GetRaceDatesByMonthInput - The input type for the function.
+ * - GetRaceDatesByMonthOutput - The return type for the function.
+ */
+
+import { ai } from '@/ai/genkit';
+import { z } from 'genkit';
+import axios from 'axios';
+import * as cheerio from 'cheerio';
+
+const GetRaceDatesByMonthInputSchema = z.object({
+  year: z.string().describe('The year (YYYY).'),
+  month: z.string().describe('The month (1-12).'),
+});
+
+const GetRaceDatesByMonthOutputSchema = z.object({
+  days: z.array(z.string()).describe("An array of day numbers that have races."),
+});
+
+export type GetRaceDatesByMonthInput = z.infer<typeof GetRaceDatesByMonthInputSchema>;
+export type GetRaceDatesByMonthOutput = z.infer<typeof GetRaceDatesByMonthOutputSchema>;
+
+
+export async function getRaceDatesByMonth(input: GetRaceDatesByMonthInput): Promise<GetRaceDatesByMonthOutput> {
+  return getRaceDatesByMonthFlow(input);
+}
+
+
+const getRaceDatesByMonthFlow = ai.defineFlow(
+  {
+    name: 'getRaceDatesByMonthFlow',
+    inputSchema: GetRaceDatesByMonthInputSchema,
+    outputSchema: GetRaceDatesByMonthOutputSchema,
+  },
+  async ({ year, month }) => {
+    try {
+        const url = `https://race.netkeiba.com/top/race_list.html?year=${year}&month=${month}`;
+        console.log(`Getting race dates from: ${url}`);
+        
+        const { data: html } = await axios.get(url, {
+            headers: {
+                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36'
+            }
+        });
+
+        const $ = cheerio.load(html);
+        const availableDays: string[] = [];
+
+        $('.RaceList_Calendar a.kaisai_Date').each((i, el) => {
+            const href = $(el).attr('href');
+            if (href) {
+                const urlParams = new URLSearchParams(href.split('?')[1]);
+                const kaisaiDate = urlParams.get('kaisai_date');
+                if (kaisaiDate) {
+                    const day = kaisaiDate.substring(6, 8);
+                    if (!availableDays.includes(day)) {
+                        availableDays.push(day);
+                    }
+                }
+            }
+        });
+        
+        console.log(`Found ${availableDays.length} available race days for ${year}-${month}.`);
+        return { days: availableDays };
+
+    } catch (error) {
+      console.error('Error during date fetching or parsing:', error);
+      if (axios.isAxiosError(error)) {
+          throw new Error(`Failed to fetch the URL: ${error.message}`);
+      }
+      throw new Error(`An error occurred during the date fetching process.`);
+    }
+  }
+);

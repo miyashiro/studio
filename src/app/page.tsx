@@ -780,7 +780,7 @@ export default function Home() {
                      ) : (
                        <Search className="mr-2 h-4 w-4" />
                      )}
-                     {isProcessingCourses ? '検索中...' : '開催場所を検索'}
+                     {isProcessingCourses ? '検索中...' : '開催日のレースを検索'}
                    </Button>
                  </CardFooter>
                </TabsContent>

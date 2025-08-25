@@ -523,17 +523,15 @@ export default function Home() {
   const structuredData = useMemo(() => {
     if (!extractedData?.races) return null;
     return extractedData.races.map(race => {
-      const { ...raceInfo } = race;
-      // Position is not available in crawled data, so handle it gracefully.
-      if (race.position) {
-        return {
-          ...raceInfo,
-          position: `x: ${Math.round(race.position.x)}, y: ${Math.round(race.position.y)}`,
-        };
-      }
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
-      const { position, ...rest } = raceInfo;
-      return rest;
+      const { position, ...raceInfo } = race;
+      if (race.position) {
+          return {
+              ...raceInfo,
+              position: `x: ${Math.round(race.position.x)}, y: ${Math.round(race.position.y)}`,
+          };
+      }
+      return raceInfo;
     });
   }, [extractedData]);
 

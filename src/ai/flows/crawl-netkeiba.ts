@@ -13,7 +13,33 @@ import { ai } from '@/ai/genkit';
 import { z } from 'genkit';
 import axios from 'axios';
 import * as cheerio from 'cheerio';
-import { RaceInfoSchema, type RaceInfo } from './extract-data-from-images'; // Reuse the existing schema
+import type { RaceInfo, HorseInfo } from './extract-data-from-images'; // Only import types
+
+// Re-define schemas here to avoid importing objects from a 'use server' file.
+const HorseInfoSchema = z.object({
+    score: z.string().describe("The horse's score, like '50.5' or '-'.").optional(),
+    diff: z.string().describe("The score difference, like '(+4)' or '-'.").optional(),
+    horse_number: z.string().describe("The horse's number, like '1' or '13'.").optional(),
+    evaluation: z.string().describe("The evaluation symbol, like '△'. Can be one of ◎, ◯, ▲, △, ★, ✕, ☆, ○, ×.").optional(),
+    horse_name: z.string().describe("The horse's name, like 'ローンウルフ'.").optional(),
+    raw_horse_text: z.string().describe("The raw, unparsed text extracted for the horse.").optional(),
+});
+
+const RaceInfoSchema = z.object({
+    race_date: z.string().describe("The date of the race, like '2024-07-28'.").optional(),
+    racecourse_name: z.string().describe("The racecourse name, like '新潟'."),
+    race_number: z.string().describe("The race number, like '1R'."),
+    race_name: z.string().describe("The race name, like '障害未勝利'."),
+    track_type: z.string().describe("The track type, like '障害', 'ダート', or '芝'."),
+    distance: z.string().describe("The race distance, like '2850m' or '1200m'."),
+    raw_header_text: z.string().describe("The raw, unparsed text extracted from the race header.").optional(),
+    position: z.object({
+        x: z.number().describe("The x-coordinate of the top-left corner of the race information text block, based on the rendered page view where the top-left of the page is {x:0, y:0}."),
+        y: z.number().describe("The y-coordinate of the top-left corner of the race information text block, based on the rendered page view where the top-left of the page is {x:0, y:0}.")
+    }).describe("The top-left position of the race header text block.").optional(), // Make optional as it doesn't exist for crawling
+    horses: z.array(HorseInfoSchema).describe("An array of all horse objects belonging to this race.")
+});
+
 
 // Input schema for the crawling flow
 const CrawlNetkeibaInputSchema = z.object({
@@ -59,7 +85,7 @@ const crawlNetkeibaFlow = ai.defineFlow(
             track_type: 'N/A',
             distance: 'N/A',
             horses: [],
-            position: { x: 0, y: 0 } // Position is not applicable for crawling
+            // position is not applicable for crawling
         };
 
         // Extract race title and details
@@ -88,15 +114,16 @@ const crawlNetkeibaFlow = ai.defineFlow(
         race.racecourse_name = courseNameMatch ? courseNameMatch[1] : 'N/A';
 
         // Extract horse data
-        $('.HorseList .Horse_Info').each((i, el) => {
+        $('.HorseList .Horse_Info_Tr').each((i, el) => {
              const horseName = $(el).find('.HorseName').text().trim();
-             const horseNumber = $(el).closest('tr').find('td').eq(1).text().trim();
+             const horseNumber = $(el).find('.Umaban').text().trim();
             
              if (horseName && horseNumber) {
-                 race.horses.push({
+                 const horse: HorseInfo = {
                      horse_number: horseNumber,
                      horse_name: horseName,
-                 });
+                 };
+                 race.horses.push(horse);
              }
         });
 

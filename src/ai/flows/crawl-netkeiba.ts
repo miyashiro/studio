@@ -62,11 +62,16 @@ export async function crawlNetkeiba(input: CrawlNetkeibaInput): Promise<CrawlNet
 
 const crawlSingleUrl = async (url: string): Promise<RaceInfo> => {
     console.log(`Crawling URL: ${url}`);
-    const { data: html } = await axios.get(url.replace('result','shutuba'), {
+    const { data: htmlBuffer } = await axios.get(url.replace('result','shutuba'), {
         headers: {
             'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36'
-        }
+        },
+        responseType: 'arraybuffer'
     });
+
+    const decoder = new TextDecoder('euc-jp');
+    const html = decoder.decode(htmlBuffer);
+
     const $ = cheerio.load(html);
 
     const race: RaceInfo = {

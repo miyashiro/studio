@@ -54,24 +54,28 @@ const getRaceCoursesByDateFlow = ai.defineFlow(
         const { data: html } = await axios.get(url, {
             headers: {
                 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36'
-            }
+            },
+            responseType: 'arraybuffer'
         });
+        
+        const decoder = new TextDecoder('euc-jp');
+        const decodedHtml = decoder.decode(html);
 
-        const $ = cheerio.load(html);
+        const $ = cheerio.load(decodedHtml);
         const raceCourses: RaceCourse[] = [];
 
         $('.RaceList_Box').each((i, el) => {
-            const courseName = $(el).find('.RaceList_DateTitle').text().trim().split(' ')[0];
+            const courseNameText = $(el).find('.RaceList_DateTitle').text().trim();
+            const courseNameMatch = courseNameText.match(/(\d+回)?(.*?)(\d+日目)?/);
+            const courseName = courseNameMatch ? courseNameMatch[2]?.trim() : 'N/A';
             if (!courseName) return;
 
             const raceLinks: string[] = [];
             $(el).find('.RaceList_Item02 a').each((j, raceLink) => {
                 const href = $(raceLink).attr('href');
-                if (href) {
+                if (href && href.includes('/race/shutuba.html?race_id=')) {
                     // The href is relative, so we need to make it absolute.
                     const absoluteUrl = new URL(href, 'https://race.netkeiba.com/').href;
-                    // Change 'shutuba' to 'result' to get horse names, but for now we need the entry list.
-                    // Let's keep it as is.
                     raceLinks.push(absoluteUrl);
                 }
             });

@@ -483,18 +483,21 @@ export default function Home() {
     setExtractedData(null);
     setAnalysis(null);
     setError(null);
+    setDebugHtml(null);
 
     const result = await handleGetCourses({ year: crawlYear, month: crawlMonth, day: crawlDay });
 
     if(result.error) {
         setError(result.error);
         toast({ variant: 'destructive', title: '開催情報取得エラー', description: result.error });
-    } else if (result.data && result.data.courses.length > 0) {
+    } else if (result.data) {
         setRaceCourses(result.data.courses);
-        toast({ title: '開催情報取得成功', description: `${result.data.courses.length}件の競馬場が見つかりました。` });
-    } else {
-        setRaceCourses([]);
-        toast({ title: '開催情報なし', description: '指定された日付に開催されるレースはありませんでした。' });
+        setDebugHtml(result.data.htmlContent || null);
+        if (result.data.courses.length > 0) {
+            toast({ title: '開催情報取得成功', description: `${result.data.courses.length}件の競馬場が見つかりました。` });
+        } else {
+            toast({ title: '開催情報なし', description: '指定された日付に開催されるレースはありませんでした。' });
+        }
     }
 
     setIsProcessingCourses(false);
@@ -749,6 +752,7 @@ export default function Home() {
                                   variant={crawlDay === dateInfo.day ? 'default' : 'outline'}
                                   onClick={() => {
                                     setRaceCourses(null);
+                                    setDebugHtml(null);
                                     setCrawlDay(dateInfo.day);
                                   }}
                                   className="h-auto py-2 flex flex-col items-start text-left"
@@ -975,3 +979,5 @@ export default function Home() {
     </main>
   );
 }
+
+    

@@ -2,7 +2,7 @@
 'use server';
 
 /**
- * @fileOverview A flow for getting a list of race courses and their race links for a specific date.
+ * @fileOverview A flow for getting a list of race courses and their race links for a specific date from the smartphone site.
  *
  * - getRaceCoursesByDate - A function that scrapes netkeiba for a given date.
  * - GetRaceCoursesByDateInput - The input type for the function.
@@ -49,13 +49,13 @@ const getRaceCoursesByDateFlow = ai.defineFlow(
     outputSchema: GetRaceCoursesByDateOutputSchema,
   },
   async ({ year, month, day }) => {
-    const url = `https://race.netkeiba.com/top/race_list.html?kaisai_date=${year}${month.padStart(2,'0')}${day.padStart(2,'0')}`;
+    const url = `https://sp.netkeiba.com/race/racelist.html?kaisai_date=${year}${month.padStart(2,'0')}${day.padStart(2,'0')}`;
     try {
-        console.log(`Getting race courses from: ${url}`);
+        console.log(`Getting race courses from SP site: ${url}`);
         
         const { data: htmlBuffer } = await axios.get(url, {
             headers: {
-                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36'
+                'User-Agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 13_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/13.1.1 Mobile/15E148 Safari/604.1'
             },
             responseType: 'arraybuffer'
         });
@@ -67,17 +67,15 @@ const getRaceCoursesByDateFlow = ai.defineFlow(
         const raceCourses: RaceCourse[] = [];
 
         $('.RaceList_Box').each((i, el) => {
-            const courseNameText = $(el).find('.RaceList_DateTitle').text().trim();
-            const courseNameMatch = courseNameText.match(/(\d+回)?(.*?)(\d+日目)?/);
-            const courseName = courseNameMatch ? courseNameMatch[2]?.trim() : 'N/A';
+            const courseName = $(el).find('.JyoName').text().trim();
             if (!courseName) return;
 
             const raceLinks: string[] = [];
-            $(el).find('.RaceList_Item02 a').each((j, raceLink) => {
+            $(el).find('li a').each((j, raceLink) => {
                 const href = $(raceLink).attr('href');
                 if (href && href.includes('/race/shutuba.html?race_id=')) {
-                    // The href is relative, so we need to make it absolute.
-                    const absoluteUrl = new URL(href, 'https://race.netkeiba.com/').href;
+                    // The href is relative, so we need to make it absolute for the SP site.
+                    const absoluteUrl = new URL(href, 'https://sp.netkeiba.com/').href;
                     raceLinks.push(absoluteUrl);
                 }
             });
@@ -91,11 +89,11 @@ const getRaceCoursesByDateFlow = ai.defineFlow(
             }
         });
         
-        console.log(`Found ${raceCourses.length} race courses for the specified date.`);
+        console.log(`Found ${raceCourses.length} race courses for the specified date from SP site.`);
         return { courses: raceCourses, htmlContent: decodedHtml, fetchedUrl: url };
 
     } catch (error) {
-      console.error('Error during course fetching or parsing:', error);
+      console.error('Error during course fetching or parsing from SP site:', error);
       if (axios.isAxiosError(error)) {
           throw new Error(`Failed to fetch the URL: ${error.message}`);
       }

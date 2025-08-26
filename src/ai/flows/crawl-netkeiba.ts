@@ -64,7 +64,7 @@ const crawlSingleUrl = async (url: string): Promise<RaceInfo> => {
     console.log(`Crawling URL: ${url}`);
     const { data: htmlBuffer } = await axios.get(url.replace('result','shutuba'), {
         headers: {
-            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36'
+            'User-Agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 13_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/13.1.1 Mobile/15E148 Safari/604.1'
         },
         responseType: 'arraybuffer'
     });
@@ -81,38 +81,41 @@ const crawlSingleUrl = async (url: string): Promise<RaceInfo> => {
         track_type: 'N/A',
         distance: 'N/A',
         horses: [],
-        // position is not applicable for crawling
     };
 
     // Extract race title and details
-    const raceTitle = $('.RaceName').text().trim();
-    const raceData01 = $('.RaceData01').text().trim();
-    const raceData02 = $('.RaceData02').text().trim();
-
-    // Extract Race Name and Number
-    const raceNumberMatch = raceData01.match(/(\d+)R/);
-    race.race_number = raceNumberMatch ? `${raceNumberMatch[1]}R` : 'N/A';
-    race.race_name = raceTitle;
+    race.race_name = $('h1.Race_Name').text().trim();
     
-    // Extract Course and Distance from RaceData01
-    const courseMatch = raceData01.match(/(芝|ダ|障)\s*(\d+)m/);
-    if (courseMatch) {
-        race.track_type = courseMatch[1] === '障' ? '障害' : courseMatch[1];
-        race.distance = `${courseMatch[2]}m`;
+    const raceNumText = $('.Race_Num').text().trim();
+    const raceNumMatch = raceNumText.match(/(\d+R)/);
+    race.race_number = raceNumMatch ? raceNumMatch[0] : 'N/A';
+    
+    const raceDataText = $('.Race_Data').text().trim();
+    const raceDataParts = raceDataText.split('/').map(p => p.trim());
+    
+    if (raceDataParts.length > 0) {
+        const trackDistMatch = raceDataParts[0]?.match(/(芝|ダ|障)\s*(\d+)m/);
+        if (trackDistMatch) {
+            race.track_type = trackDistMatch[1] === '障' ? '障害' : trackDistMatch[1];
+            race.distance = `${trackDistMatch[2]}m`;
+        }
     }
 
-    // Extract Race Date and Course Name from RaceData02
-    const raceDateMatch = raceData02.match(/(\d{4})年(\d{1,2})月(\d{1,2})日/);
-    if (raceDateMatch) {
-        race.race_date = `${raceDateMatch[1]}-${raceDateMatch[2].padStart(2, '0')}-${raceDateMatch[3].padStart(2, '0')}`;
+    const dateAndCourseText = $('.Change_Race_Name span').text();
+    const dateMatch = dateAndCourseText.match(/(\d{4})\/(\d{2})\/(\d{2})/);
+     if (dateMatch) {
+        race.race_date = `${dateMatch[1]}-${dateMatch[2]}-${dateMatch[3]}`;
     }
-    const courseNameMatch = raceData02.match(/\d回(.*?)\d日目/);
-    race.racecourse_name = courseNameMatch ? courseNameMatch[1] : 'N/A';
+    const courseMatch = $('.Race_Num').text().match(/(\S+)\d+R/);
+    if (courseMatch && courseMatch[1]) {
+        race.racecourse_name = courseMatch[1];
+    }
+
 
     // Extract horse data
-    $('.HorseList .Horse_Info_Tr').each((i, el) => {
-         const horseName = $(el).find('.HorseName').text().trim();
-         const horseNumber = $(el).find('.Umaban').text().trim();
+    $('.Horse_Info').each((i, el) => {
+         const horseName = $(el).find('.Horse_Name a').text().trim();
+         const horseNumber = $(el).find('.Waku_Umanum .Num').text().trim();
         
          if (horseName && horseNumber) {
              const horse: HorseInfo = {

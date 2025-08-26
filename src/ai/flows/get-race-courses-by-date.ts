@@ -49,7 +49,7 @@ const getRaceCoursesByDateFlow = ai.defineFlow(
     outputSchema: GetRaceCoursesByDateOutputSchema,
   },
   async ({ year, month, day }) => {
-    const url = `https://sp.netkeiba.com/race/racelist.html?kaisai_date=${year}${month.padStart(2,'0')}${day.padStart(2,'0')}`;
+    const url = `https://race.sp.netkeiba.com/?pid=race_list&kaisai_date=${year}${month.padStart(2,'0')}${day.padStart(2,'0')}`;
     try {
         console.log(`Getting race courses from SP site: ${url}`);
         

@@ -29,6 +29,7 @@ const GetRaceCoursesByDateInputSchema = z.object({
 const GetRaceCoursesByDateOutputSchema = z.object({
   courses: z.array(RaceCourseSchema).describe("An array of race courses holding races on the specified date."),
   htmlContent: z.string().optional().describe("The raw HTML content of the crawled page for debugging."),
+  fetchedUrl: z.string().url().optional().describe("The exact URL that was crawled."),
 });
 
 export type RaceCourse = z.infer<typeof RaceCourseSchema>;
@@ -48,8 +49,8 @@ const getRaceCoursesByDateFlow = ai.defineFlow(
     outputSchema: GetRaceCoursesByDateOutputSchema,
   },
   async ({ year, month, day }) => {
+    const url = `https://race.netkeiba.com/top/race_list.html?kaisai_date=${year}${month.padStart(2,'0')}${day.padStart(2,'0')}`;
     try {
-        const url = `https://race.netkeiba.com/top/race_list.html?kaisai_date=${year}${month.padStart(2,'0')}${day.padStart(2,'0')}`;
         console.log(`Getting race courses from: ${url}`);
         
         const { data: htmlBuffer } = await axios.get(url, {
@@ -91,7 +92,7 @@ const getRaceCoursesByDateFlow = ai.defineFlow(
         });
         
         console.log(`Found ${raceCourses.length} race courses for the specified date.`);
-        return { courses: raceCourses, htmlContent: decodedHtml };
+        return { courses: raceCourses, htmlContent: decodedHtml, fetchedUrl: url };
 
     } catch (error) {
       console.error('Error during course fetching or parsing:', error);

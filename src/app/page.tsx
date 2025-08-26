@@ -12,7 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Horse } from '@/components/icons';
 import { DataTable } from '@/components/data-table';
-import { UploadCloud, FileText, Wand2, Loader2, AlertCircle, ToggleLeft, ToggleRight, BrainCircuit, Image as ImageIcon, Database, Eye, Globe, Search, CalendarDays, ListOrdered, CalendarCheck, Code, Star } from 'lucide-react';
+import { UploadCloud, FileText, Wand2, Loader2, AlertCircle, ToggleLeft, ToggleRight, BrainCircuit, Image as ImageIcon, Database, Eye, Globe, Search, CalendarDays, ListOrdered, CalendarCheck, Code, Star, Link2 } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
@@ -361,6 +361,7 @@ export default function Home() {
   const [availableDates, setAvailableDates] = useState<RaceDayInfo[] | null>(null);
   const [raceCourses, setRaceCourses] = useState<RaceCourse[] | null>(null);
   const [debugHtml, setDebugHtml] = useState<string | null>(null);
+  const [debugUrl, setDebugUrl] = useState<string | null>(null);
 
 
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -375,6 +376,7 @@ export default function Home() {
       setAvailableDates(null);
       setCrawlDay('');
       setDebugHtml(null);
+      setDebugUrl(null);
       if (resetFile) {
         setFileName(null);
         setSelectedFile(null);
@@ -390,6 +392,7 @@ export default function Home() {
       setRaceCourses(null);
       setCrawlDay('');
       setDebugHtml(null);
+      setDebugUrl(null);
   }, []);
 
   const fetchAvailableDays = useCallback(async (year: string, month: string) => {
@@ -484,6 +487,7 @@ export default function Home() {
     setAnalysis(null);
     setError(null);
     setDebugHtml(null);
+    setDebugUrl(null);
 
     const result = await handleGetCourses({ year: crawlYear, month: crawlMonth, day: crawlDay });
 
@@ -493,6 +497,7 @@ export default function Home() {
     } else if (result.data) {
         setRaceCourses(result.data.courses);
         setDebugHtml(result.data.htmlContent || null);
+        setDebugUrl(result.data.fetchedUrl || null);
         if (result.data.courses.length > 0) {
             toast({ title: '開催情報取得成功', description: `${result.data.courses.length}件の競馬場が見つかりました。` });
         } else {
@@ -753,6 +758,7 @@ export default function Home() {
                                   onClick={() => {
                                     setRaceCourses(null);
                                     setDebugHtml(null);
+                                    setDebugUrl(null);
                                     setCrawlDay(dateInfo.day);
                                   }}
                                   className="h-auto py-2 flex flex-col items-start text-left"
@@ -810,6 +816,12 @@ export default function Home() {
                 <CardHeader>
                     <CardTitle className="flex items-center"><Code className="mr-2 h-5 w-5"/>デバッグ用HTMLプレビュー</CardTitle>
                     <CardDescription>クローリングで取得したページのHTMLソースです。開催日のリンクが正しく取得できているか確認してください。</CardDescription>
+                     {debugUrl && (
+                        <div className="flex items-center gap-2 pt-2 text-sm text-muted-foreground">
+                            <Link2 className="h-4 w-4" />
+                            <span className="font-mono">{debugUrl}</span>
+                        </div>
+                     )}
                 </CardHeader>
                 <CardContent>
                     <iframe srcDoc={iframeSrcDoc} className="w-full h-96 border rounded-md"/>

@@ -65,27 +65,18 @@ const getRaceCoursesByDateFlow = ai.defineFlow(
         const $ = cheerio.load(decodedHtml);
         const raceCourses: RaceCourse[] = [];
         
-        // Find each race course box. The page might have multiple boxes for different courses on the same day.
-        const courseBoxes = $('.RaceList_Box');
-        
-        if (courseBoxes.length === 0) {
-            console.log("No .RaceList_Box found on the page.");
-        }
+        // The page structure seems to be one course per page.
+        const courseName = $('.RaceList_DateTitle .JyoName').text().trim();
 
-        courseBoxes.each((i, el) => {
-            const courseNameElement = $(el).find('.RaceList_DateTitle .JyoName');
-            const courseName = courseNameElement.text().trim();
-
-            if (!courseName) return;
-
+        if (courseName) {
             const raceLinks: string[] = [];
-            // Inside each course box, find the race links.
-            $(el).find('.RaceList_Main_Box a').each((j, raceLink) => {
+            // Get links from the main race list boxes
+            $('.RaceList_Main_Box a').each((j, raceLink) => {
                 const href = $(raceLink).attr('href');
                  if (href) {
-                    const absoluteUrl = new URL(href, 'https://sp.netkeiba.com/').href;
-                    // We are interested in the entry list page, which is 'shutuba'
-                    raceLinks.push(absoluteUrl.replace('result','shutuba'));
+                    // The link is already absolute, but we want the 'shutuba' (entry) page, not 'result'.
+                    const shutubaUrl = href.replace('race_result', 'race_shutuba');
+                    raceLinks.push(shutubaUrl);
                 }
             });
             
@@ -97,7 +88,10 @@ const getRaceCoursesByDateFlow = ai.defineFlow(
                     raceLinks: uniqueLinks
                 });
             }
-        });
+        } else {
+             console.log("Could not find course name on the page.");
+        }
+
 
         console.log(`Found ${raceCourses.length} race courses for the specified date from SP site.`);
         return { courses: raceCourses, htmlContent: decodedHtml, fetchedUrl: url };

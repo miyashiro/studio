@@ -61,8 +61,12 @@ export async function crawlNetkeiba(input: CrawlNetkeibaInput): Promise<CrawlNet
 }
 
 const crawlSingleUrl = async (url: string): Promise<RaceInfo> => {
-    console.log(`Crawling URL: ${url}`);
-    const { data: htmlBuffer } = await axios.get(url.replace('result','shutuba'), {
+    // The incoming URL might be a result page, ensure we are on the shutuba (entry) page.
+    const shutubaUrl = new URL(url);
+    shutubaUrl.searchParams.set('pid', 'race_shutuba');
+
+    console.log(`Crawling URL: ${shutubaUrl.toString()}`);
+    const { data: htmlBuffer } = await axios.get(shutubaUrl.toString(), {
         headers: {
             'User-Agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 13_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/13.1.1 Mobile/15E148 Safari/604.1'
         },
@@ -83,14 +87,15 @@ const crawlSingleUrl = async (url: string): Promise<RaceInfo> => {
         horses: [],
     };
 
-    // Extract race title and details
-    race.race_name = $('h1.Race_Name').text().trim();
-    
-    const raceNumText = $('.Race_Num').text().trim();
+    // Extract race title and details from SP site
+    const headerTitle = $('.Title h1').text().trim();
+    race.race_name = headerTitle;
+
+    const raceNumText = $('.RaceData > .RaceNum').text().trim();
     const raceNumMatch = raceNumText.match(/(\d+R)/);
     race.race_number = raceNumMatch ? raceNumMatch[0] : 'N/A';
     
-    const raceDataText = $('.Race_Data').text().trim();
+    const raceDataText = $('.RaceData > .RaceInfo').text().trim();
     const raceDataParts = raceDataText.split('/').map(p => p.trim());
     
     if (raceDataParts.length > 0) {
@@ -101,21 +106,21 @@ const crawlSingleUrl = async (url: string): Promise<RaceInfo> => {
         }
     }
 
-    const dateAndCourseText = $('.Change_Race_Name span').text();
-    const dateMatch = dateAndCourseText.match(/(\d{4})\/(\d{2})\/(\d{2})/);
+    const dateAndCourseText = $('.RaceList_DateTitle').text();
+    const dateMatch = dateAndCourseText.match(/(\d{4})年(\d{1,2})月(\d{1,2})日/);
      if (dateMatch) {
-        race.race_date = `${dateMatch[1]}-${dateMatch[2]}-${dateMatch[3]}`;
+        race.race_date = `${dateMatch[1]}-${dateMatch[2].padStart(2,'0')}-${dateMatch[3].padStart(2,'0')}`;
     }
-    const courseMatch = $('.Race_Num').text().match(/(\S+)\d+R/);
-    if (courseMatch && courseMatch[1]) {
-        race.racecourse_name = courseMatch[1];
+    const courseName = $('.RaceList_DateTitle .JyoName').text().trim();
+    if(courseName) {
+        race.racecourse_name = courseName;
     }
 
 
-    // Extract horse data
-    $('.Horse_Info').each((i, el) => {
-         const horseName = $(el).find('.Horse_Name a').text().trim();
-         const horseNumber = $(el).find('.Waku_Umanum .Num').text().trim();
+    // Extract horse data from SP site
+    $('.HorseList .HorseList_Date').each((i, el) => {
+         const horseName = $(el).find('.Horse_Name').text().trim();
+         const horseNumber = $(el).find('.Horse_Num_Box .Horse_Num').text().trim();
         
          if (horseName && horseNumber) {
              const horse: HorseInfo = {

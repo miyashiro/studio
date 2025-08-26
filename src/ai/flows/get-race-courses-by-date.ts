@@ -1,4 +1,3 @@
-
 'use server';
 
 /**
@@ -66,9 +65,12 @@ const getRaceCoursesByDateFlow = ai.defineFlow(
         const $ = cheerio.load(decodedHtml);
         const raceCourses: RaceCourse[] = [];
         
+        // Find each race course box. The page might have multiple boxes for different courses on the same day.
         const courseBoxes = $('.RaceList_Box');
-        console.log(`Found ${courseBoxes.length} elements with class .RaceList_Box`);
-
+        
+        if (courseBoxes.length === 0) {
+            console.log("No .RaceList_Box found on the page.");
+        }
 
         courseBoxes.each((i, el) => {
             const courseNameElement = $(el).find('.RaceList_DateTitle .JyoName');
@@ -77,12 +79,13 @@ const getRaceCoursesByDateFlow = ai.defineFlow(
             if (!courseName) return;
 
             const raceLinks: string[] = [];
-            // Find all list items inside the course box, specifically the links to the entry list (shutuba)
-            $(el).find('.RaceList_Item02 a[href*="shutuba.html"]').each((j, raceLink) => {
+            // Inside each course box, find the race links.
+            $(el).find('.RaceList_Main_Box a').each((j, raceLink) => {
                 const href = $(raceLink).attr('href');
                  if (href) {
                     const absoluteUrl = new URL(href, 'https://sp.netkeiba.com/').href;
-                    raceLinks.push(absoluteUrl);
+                    // We are interested in the entry list page, which is 'shutuba'
+                    raceLinks.push(absoluteUrl.replace('result','shutuba'));
                 }
             });
             

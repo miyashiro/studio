@@ -65,30 +65,37 @@ const getRaceCoursesByDateFlow = ai.defineFlow(
 
         const $ = cheerio.load(decodedHtml);
         const raceCourses: RaceCourse[] = [];
-
+        
+        // The SP site lists all races for a single course on one page.
+        // We will find all course boxes and process them.
         $('.RaceList_Box').each((i, el) => {
             const courseName = $(el).find('.JyoName').text().trim();
             if (!courseName) return;
 
             const raceLinks: string[] = [];
+            // Find all list items inside the course box
             $(el).find('li a').each((j, raceLink) => {
                 const href = $(raceLink).attr('href');
-                if (href && href.includes('/race/shutuba.html?race_id=')) {
+                // We are looking for the "shutuba" (entry list) link specifically
+                 if (href && href.includes('/race/shutuba.html?race_id=')) {
                     // The href is relative, so we need to make it absolute for the SP site.
                     const absoluteUrl = new URL(href, 'https://sp.netkeiba.com/').href;
                     raceLinks.push(absoluteUrl);
                 }
             });
             
+            // If we found links, add the course to our list
             if(raceLinks.length > 0) {
+                 // Remove duplicates
+                const uniqueLinks = [...new Set(raceLinks)];
                 raceCourses.push({
                     name: courseName,
-                    raceCount: raceLinks.length,
-                    raceLinks: raceLinks
+                    raceCount: uniqueLinks.length,
+                    raceLinks: uniqueLinks
                 });
             }
         });
-        
+
         console.log(`Found ${raceCourses.length} race courses for the specified date from SP site.`);
         return { courses: raceCourses, htmlContent: decodedHtml, fetchedUrl: url };
 

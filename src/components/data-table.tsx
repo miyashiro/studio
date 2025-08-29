@@ -9,9 +9,9 @@ import {
 } from "@/components/ui/table";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Button } from "@/components/ui/button";
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronRight, ArrowUpDown } from "lucide-react";
 import * as React from "react";
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 
 interface DataTableProps {
     data: Record<string, any>[];
@@ -46,17 +46,11 @@ const getScoreColor = (score: number, minScore: number, maxScore: number): { bac
     // Normalize score to a 0-1 range
     const normalizedScore = (score - minScore) / (maxScore - minScore);
     
-    // HSL color for red: hue=0. We will interpolate lightness.
-    // Let's go from a light red (or pinkish) to a strong red.
-    // For a gradient from white to red, we can interpolate saturation and lightness.
-    // White: H(any), S(0%), L(100%)
-    // Red: H(0), S(100%), L(50%)
-    // We'll use a simpler gradient for more contrast: High scores are more red.
-    const lightness = 90 - (normalizedScore * 40); // from 90% (light pink) to 50% (red)
-    const saturation = 50 + (normalizedScore * 50); // from 50% to 100%
+    const lightness = 90 - (normalizedScore * 40);
+    const saturation = 50 + (normalizedScore * 50);
     
     const backgroundColor = `hsl(0, ${saturation}%, ${lightness}%)`;
-    const textColor = lightness < 75 ? 'white' : 'black'; // Use white text on darker colors
+    const textColor = lightness < 75 ? 'white' : 'black';
 
     return { backgroundColor, color: textColor };
 };
@@ -66,6 +60,11 @@ function SubTable({ data }: DataTableProps) {
     if (!data || data.length === 0) {
         return null;
     }
+    
+    type SortKey = 'score' | 'diff' | 'horse_number';
+    type SortDirection = 'asc' | 'desc';
+
+    const [sortConfig, setSortConfig] = useState<{ key: SortKey; direction: SortDirection } | null>({ key: 'horse_number', direction: 'asc'});
 
     const { maxScore, minScore } = useMemo(() => {
         const validScores = data
@@ -79,9 +78,56 @@ function SubTable({ data }: DataTableProps) {
         return { maxScore: max, minScore: min };
     }, [data]);
 
+    const sortedData = useMemo(() => {
+        let sortableData = [...data];
+        if (sortConfig !== null) {
+            sortableData.sort((a, b) => {
+                const aVal = a[sortConfig.key];
+                const bVal = b[sortConfig.key];
+
+                let aNum: number, bNum: number;
+
+                if (sortConfig.key === 'diff') {
+                     aNum = aVal ? parseFloat(aVal.replace(/[()]/g, '')) : -Infinity;
+                     bNum = bVal ? parseFloat(bVal.replace(/[()]/g, '')) : -Infinity;
+                } else {
+                     aNum = aVal && aVal !== '-' ? parseFloat(aVal) : -Infinity;
+                     bNum = bVal && bVal !== '-' ? parseFloat(bVal) : -Infinity;
+                }
+
+                if (aNum < bNum) {
+                    return sortConfig.direction === 'asc' ? -1 : 1;
+                }
+                if (aNum > bNum) {
+                    return sortConfig.direction === 'asc' ? 1 : -1;
+                }
+                return 0;
+            });
+        }
+        return sortableData;
+    }, [data, sortConfig]);
+
+    const requestSort = (key: SortKey) => {
+        let direction: SortDirection = 'asc';
+        if (sortConfig && sortConfig.key === key && sortConfig.direction === 'asc') {
+            direction = 'desc';
+        }
+        setSortConfig({ key, direction });
+    };
+
+    const getSortIndicator = (key: SortKey) => {
+        if (!sortConfig || sortConfig.key !== key) {
+            return <ArrowUpDown className="ml-2 h-3 w-3" />;
+        }
+        if (sortConfig.direction === 'asc') {
+            return <ArrowUpDown className="ml-2 h-3 w-3" />;
+        }
+        return <ArrowUpDown className="ml-2 h-3 w-3" />;
+    };
+
     const headers = Object.keys(data[0] || {});
-    // Make raw_horse_text the last column
     const orderedHeaders = headers.filter(h => h !== 'raw_horse_text').concat(headers.filter(h => h === 'raw_horse_text'));
+    const sortableColumns: SortKey[] = ['score', 'diff', 'horse_number'];
 
     return (
         <div className="p-4 bg-muted/50 rounded-md">
@@ -90,13 +136,20 @@ function SubTable({ data }: DataTableProps) {
                     <TableRow>
                         {orderedHeaders.map((header) => (
                             <TableHead key={header} className="font-bold capitalize text-foreground">
-                                {translateHeader(header)}
+                                {sortableColumns.includes(header as SortKey) ? (
+                                     <Button variant="ghost" onClick={() => requestSort(header as SortKey)} className="px-2 py-1 h-auto -ml-2">
+                                        {translateHeader(header)}
+                                        {getSortIndicator(header as SortKey)}
+                                    </Button>
+                                ) : (
+                                    translateHeader(header)
+                                )}
                             </TableHead>
                         ))}
                     </TableRow>
                 </TableHeader>
                 <TableBody>
-                    {data.map((row, rowIndex) => {
+                    {sortedData.map((row, rowIndex) => {
                         const currentScore = row.score ? parseFloat(row.score) : NaN;
                         
                         const scoreStyle = (maxScore !== null && minScore !== null) 

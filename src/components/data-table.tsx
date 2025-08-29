@@ -37,6 +37,30 @@ const headerTranslations: Record<string, string> = {
 
 const translateHeader = (header: string) => headerTranslations[header] || header.replace(/_/g, ' ');
 
+// Function to calculate color based on score
+const getScoreColor = (score: number, minScore: number, maxScore: number): { backgroundColor: string; color: string } => {
+    if (isNaN(score) || minScore === maxScore) {
+        return { backgroundColor: 'transparent', color: 'inherit' };
+    }
+    
+    // Normalize score to a 0-1 range
+    const normalizedScore = (score - minScore) / (maxScore - minScore);
+    
+    // HSL color for red: hue=0. We will interpolate lightness.
+    // Let's go from a light red (or pinkish) to a strong red.
+    // For a gradient from white to red, we can interpolate saturation and lightness.
+    // White: H(any), S(0%), L(100%)
+    // Red: H(0), S(100%), L(50%)
+    // We'll use a simpler gradient for more contrast: High scores are more red.
+    const lightness = 90 - (normalizedScore * 40); // from 90% (light pink) to 50% (red)
+    const saturation = 50 + (normalizedScore * 50); // from 50% to 100%
+    
+    const backgroundColor = `hsl(0, ${saturation}%, ${lightness}%)`;
+    const textColor = lightness < 75 ? 'white' : 'black'; // Use white text on darker colors
+
+    return { backgroundColor, color: textColor };
+};
+
 
 function SubTable({ data }: DataTableProps) {
     if (!data || data.length === 0) {
@@ -74,21 +98,18 @@ function SubTable({ data }: DataTableProps) {
                 <TableBody>
                     {data.map((row, rowIndex) => {
                         const currentScore = row.score ? parseFloat(row.score) : NaN;
-                        let scoreBgClass = '';
-                        if (!isNaN(currentScore)) {
-                           if (currentScore === maxScore) {
-                               scoreBgClass = 'bg-red-500 text-white';
-                           } else if (currentScore === minScore) {
-                               scoreBgClass = 'bg-white text-black';
-                           }
-                        }
+                        
+                        const scoreStyle = (maxScore !== null && minScore !== null) 
+                            ? getScoreColor(currentScore, minScore, maxScore)
+                            : {};
 
                         return (
                             <TableRow key={rowIndex}>
                                 {orderedHeaders.map((header) => (
                                     <TableCell 
                                         key={`${rowIndex}-${header}`} 
-                                        className={`${header === 'raw_horse_text' ? 'text-xs text-muted-foreground' : ''} ${header === 'score' ? scoreBgClass : ''}`}
+                                        className={`${header === 'raw_horse_text' ? 'text-xs text-muted-foreground' : ''}`}
+                                        style={header === 'score' ? scoreStyle : {}}
                                     >
                                         {String(row[header] === undefined || row[header] === null ? '' : row[header])}
                                     </TableCell>

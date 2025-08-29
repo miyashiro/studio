@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo, useRef, useEffect, useCallback } from 'react';
@@ -74,7 +73,7 @@ const extractStructuredDataFromPdf = async (file: File, raceDate: string | null)
         
         const isGray = (r: number, g: number, b: number, a: number) => {
             const targetR = 217; const targetG = 217; const targetB = 217;
-            const tolerance = 10;
+            const tolerance = 5;
             return ( a > 250 && Math.abs(r - targetR) <= tolerance && Math.abs(g - targetG) <= tolerance && Math.abs(b - targetB) <= tolerance );
         };
         

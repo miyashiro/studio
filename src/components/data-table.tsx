@@ -11,6 +11,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Button } from "@/components/ui/button";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import * as React from "react";
+import { useMemo } from 'react';
 
 interface DataTableProps {
     data: Record<string, any>[];
@@ -41,6 +42,19 @@ function SubTable({ data }: DataTableProps) {
     if (!data || data.length === 0) {
         return null;
     }
+
+    const { maxScore, minScore } = useMemo(() => {
+        const validScores = data
+            .map(h => parseFloat(h.score))
+            .filter(s => !isNaN(s) && s !== null);
+        
+        if (validScores.length === 0) return { maxScore: null, minScore: null };
+
+        const max = Math.max(...validScores);
+        const min = Math.min(...validScores);
+        return { maxScore: max, minScore: min };
+    }, [data]);
+
     const headers = Object.keys(data[0] || {});
     // Make raw_horse_text the last column
     const orderedHeaders = headers.filter(h => h !== 'raw_horse_text').concat(headers.filter(h => h === 'raw_horse_text'));
@@ -58,15 +72,30 @@ function SubTable({ data }: DataTableProps) {
                     </TableRow>
                 </TableHeader>
                 <TableBody>
-                    {data.map((row, rowIndex) => (
-                        <TableRow key={rowIndex}>
-                            {orderedHeaders.map((header) => (
-                                <TableCell key={`${rowIndex}-${header}`} className={header === 'raw_horse_text' ? 'text-xs text-muted-foreground' : ''}>
-                                    {String(row[header] === undefined || row[header] === null ? '' : row[header])}
-                                </TableCell>
-                            ))}
-                        </TableRow>
-                    ))}
+                    {data.map((row, rowIndex) => {
+                        const currentScore = row.score ? parseFloat(row.score) : NaN;
+                        let scoreBgClass = '';
+                        if (!isNaN(currentScore)) {
+                           if (currentScore === maxScore) {
+                               scoreBgClass = 'bg-red-500 text-white';
+                           } else if (currentScore === minScore) {
+                               scoreBgClass = 'bg-white text-black';
+                           }
+                        }
+
+                        return (
+                            <TableRow key={rowIndex}>
+                                {orderedHeaders.map((header) => (
+                                    <TableCell 
+                                        key={`${rowIndex}-${header}`} 
+                                        className={`${header === 'raw_horse_text' ? 'text-xs text-muted-foreground' : ''} ${header === 'score' ? scoreBgClass : ''}`}
+                                    >
+                                        {String(row[header] === undefined || row[header] === null ? '' : row[header])}
+                                    </TableCell>
+                                ))}
+                            </TableRow>
+                        )
+                    })}
                 </TableBody>
             </Table>
         </div>

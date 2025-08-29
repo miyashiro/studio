@@ -71,15 +71,26 @@ const extractStructuredDataFromPdf = async (file: File, raceDate: string | null)
         await page.render({ canvasContext: context, viewport: viewport }).promise;
         const imageData = context.getImageData(0, 0, canvas.width, canvas.height);
         const data = imageData.data;
-
-        const headerBoxes: { x: number, y: number, width: number, height: number }[] = [];
-        const visited = new Array(canvas.height).fill(0).map(() => new Array(canvas.width).fill(false));
         
         const isGray = (r: number, g: number, b: number, a: number) => {
             const targetR = 217; const targetG = 217; const targetB = 217;
             const tolerance = 10;
             return ( a > 250 && Math.abs(r - targetR) <= tolerance && Math.abs(g - targetG) <= tolerance && Math.abs(b - targetB) <= tolerance );
         };
+        
+        // Plot all gray pixels for debugging
+        context.fillStyle = 'red';
+        for (let y = 0; y < canvas.height; y++) {
+            for (let x = 0; x < canvas.width; x++) {
+                const index = (y * canvas.width + x) * 4;
+                if (isGray(data[index], data[index + 1], data[index + 2], data[index + 3])) {
+                   context.fillRect(x, y, 1, 1);
+                }
+            }
+        }
+
+        const headerBoxes: { x: number, y: number, width: number, height: number }[] = [];
+        const visited = new Array(canvas.height).fill(0).map(() => new Array(canvas.width).fill(false));
         
         for (let y = 0; y < canvas.height; y++) {
             for (let x = 0; x < canvas.width; x++) {

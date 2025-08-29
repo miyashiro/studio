@@ -213,8 +213,12 @@ export function DataTable({ data }: DataTableProps) {
     if (!data || data.length === 0) {
         return <p className="p-4 text-center text-muted-foreground">No structured data to display.</p>;
     }
+
+    type RaceSortKey = 'race_number' | 'racecourse_name';
+    type SortDirection = 'asc' | 'desc';
+    const [sortConfig, setSortConfig] = useState<{ key: RaceSortKey; direction: SortDirection } | null>({ key: 'race_number', direction: 'asc'});
     
-    // Collect all possible headers from the entire dataset, excluding 'horses'
+    // Collect all possible headers from the entire dataset
     const allKeys = data.reduce((keys, row) => {
         if (row) {
             Object.keys(row).forEach(key => {
@@ -226,6 +230,47 @@ export function DataTable({ data }: DataTableProps) {
         return keys;
     }, [] as string[]);
 
+    const sortedData = useMemo(() => {
+        let sortableData = [...data];
+        if (sortConfig !== null) {
+            sortableData.sort((a, b) => {
+                const aVal = a[sortConfig.key];
+                const bVal = b[sortConfig.key];
+
+                if (sortConfig.key === 'race_number') {
+                    const aNum = aVal ? parseInt(aVal.replace('R', ''), 10) : -Infinity;
+                    const bNum = bVal ? parseInt(bVal.replace('R', ''), 10) : -Infinity;
+                    if (aNum < bNum) return sortConfig.direction === 'asc' ? -1 : 1;
+                    if (aNum > bNum) return sortConfig.direction === 'asc' ? 1 : -1;
+                    return 0;
+                }
+                
+                if (aVal < bVal) return sortConfig.direction === 'asc' ? -1 : 1;
+                if (aVal > bVal) return sortConfig.direction === 'asc' ? 1 : -1;
+                
+                return 0;
+            });
+        }
+        return sortableData;
+    }, [data, sortConfig]);
+
+    const requestSort = (key: RaceSortKey) => {
+        let direction: SortDirection = 'asc';
+        if (sortConfig && sortConfig.key === key && sortConfig.direction === 'asc') {
+            direction = 'desc';
+        }
+        setSortConfig({ key, direction });
+    };
+
+    const getSortIndicator = (key: RaceSortKey) => {
+        if (!sortConfig || sortConfig.key !== key) {
+            return <ArrowUpDown className="ml-2 h-3 w-3" />;
+        }
+        return sortConfig.direction === 'asc' ? <span>▲</span> : <span>▼</span>;
+    };
+    
+    const sortableColumns: RaceSortKey[] = ['race_number', 'racecourse_name'];
+
 
     return (
         <ScrollArea className="h-[70vh] w-full rounded-md border">
@@ -234,13 +279,20 @@ export function DataTable({ data }: DataTableProps) {
                     <TableRow>
                         {allKeys.map((header) => (
                             <TableHead key={header} className="font-bold capitalize">
-                                {translateHeader(header)}
+                                {sortableColumns.includes(header as RaceSortKey) ? (
+                                    <Button variant="ghost" onClick={() => requestSort(header as RaceSortKey)} className="px-2 py-1 h-auto -ml-2">
+                                        {translateHeader(header)}
+                                        {getSortIndicator(header as RaceSortKey)}
+                                    </Button>
+                                ) : (
+                                    translateHeader(header)
+                                )}
                             </TableHead>
                         ))}
                     </TableRow>
                 </TableHeader>
                 <TableBody>
-                    {data.map((row, rowIndex) => (
+                    {sortedData.map((row, rowIndex) => (
                        row ? <DataTableRow key={rowIndex} row={row} headers={allKeys} /> : null
                     ))}
                 </TableBody>

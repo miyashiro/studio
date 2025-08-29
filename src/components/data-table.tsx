@@ -228,7 +228,7 @@ export function DataTable({ data }: DataTableProps) {
 
 
     return (
-        <ScrollArea className="h-96 w-full rounded-md border">
+        <ScrollArea className="h-[70vh] w-full rounded-md border">
             <Table>
                 <TableHeader className="sticky top-0 bg-secondary">
                     <TableRow>

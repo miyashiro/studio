@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useRef, useEffect, useCallback } from 'react';
@@ -73,7 +74,7 @@ const extractStructuredDataFromPdf = async (file: File, raceDate: string | null)
         
         const isGray = (r: number, g: number, b: number, a: number) => {
             const targetR = 217; const targetG = 217; const targetB = 217;
-            const tolerance = 5;
+            const tolerance = 2;
             return ( a > 250 && Math.abs(r - targetR) <= tolerance && Math.abs(g - targetG) <= tolerance && Math.abs(b - targetB) <= tolerance );
         };
         
@@ -113,7 +114,7 @@ const extractStructuredDataFromPdf = async (file: File, raceDate: string | null)
                                     visited[ny][nx] = true;
                                     minX = Math.min(minX, nx);
                                     minY = Math.min(minY, ny);
-                                    maxX = Math.max(maxX, ny);
+                                    maxX = Math.max(maxX, nx);
                                     maxY = Math.max(maxY, ny);
                                     queue.push([nx, ny]);
                                 }
@@ -123,7 +124,7 @@ const extractStructuredDataFromPdf = async (file: File, raceDate: string | null)
 
                     const width = maxX - minX;
                     const height = maxY - minY;
-                    if (width * height > 300) { 
+                    if (width * height > 1000) { 
                         headerBoxes.push({ x: minX, y: minY, width, height });
                     }
                 }

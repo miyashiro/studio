@@ -6,12 +6,59 @@ import { DataTable } from '@/components/data-table';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Horse } from '@/components/icons';
-import type { RaceInfo } from '@/ai/flows/extract-data-from-images';
+import type { RaceInfo, HorseInfo } from '@/ai/flows/extract-data-from-images';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { AlertCircle, ArrowLeft } from 'lucide-react';
+import { AlertCircle, ArrowLeft, ChevronDown, ChevronUp } from 'lucide-react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { useIsMobile } from '@/hooks/use-mobile';
+import { Badge } from '@/components/ui/badge';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+
+const RaceCard = ({ race }: { race: RaceInfo }) => {
+  const [isOpen, setIsOpen] = useState(false);
+
+  return (
+    <Card className="mb-4">
+      <CardHeader onClick={() => setIsOpen(!isOpen)} className="cursor-pointer">
+        <CardTitle className="text-lg">{race.race_number}: {race.race_name}</CardTitle>
+        <CardDescription>{race.racecourse_name} / {race.track_type} {race.distance} / {race.race_date}</CardDescription>
+      </CardHeader>
+      {isOpen && (
+        <CardContent>
+          {race.horses && race.horses.length > 0 ? (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>馬番</TableHead>
+                  <TableHead>馬名</TableHead>
+                  <TableHead>評価</TableHead>
+                  <TableHead>スコア</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {race.horses.map((horse, index) => (
+                  <TableRow key={index}>
+                    <TableCell>{horse.horse_number}</TableCell>
+                    <TableCell>{horse.horse_name}</TableCell>
+                    <TableCell>
+                      {horse.evaluation && <Badge variant="secondary">{horse.evaluation}</Badge>}
+                    </TableCell>
+                    <TableCell>{horse.score}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          ) : (
+            <p className="text-sm text-muted-foreground">出走馬情報がありません。</p>
+          )}
+        </CardContent>
+      )}
+    </Card>
+  );
+};
+
 
 export default function RacesPage() {
   const [races, setRaces] = useState<RaceInfo[]>([]);
@@ -19,6 +66,7 @@ export default function RacesPage() {
   const [error, setError] = useState<string | null>(null);
   const [racecourseFilter, setRacecourseFilter] = useState('');
   const [dateFilter, setDateFilter] = useState('');
+  const isMobile = useIsMobile();
 
   useEffect(() => {
     const fetchRaces = async () => {
@@ -103,7 +151,15 @@ export default function RacesPage() {
                 <Skeleton className="h-20 w-full" />
               </div>
             ) : filteredRaces.length > 0 ? (
-              <DataTable data={filteredRaces} />
+                isMobile ? (
+                    <div>
+                        {filteredRaces.map((race, index) => (
+                           <RaceCard key={`${race.race_date}-${race.race_number}-${index}`} race={race} />
+                        ))}
+                    </div>
+                ) : (
+                    <DataTable data={filteredRaces} />
+                )
             ) : (
               <p className="p-4 text-center text-muted-foreground">表示するデータはありません。</p>
             )}

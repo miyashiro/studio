@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
@@ -8,7 +9,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Horse } from '@/components/icons';
 import type { RaceInfo, HorseInfo } from '@/ai/flows/extract-data-from-images';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { AlertCircle, ArrowLeft, ChevronDown, ChevronUp } from 'lucide-react';
+import { AlertCircle, ArrowLeft, ArrowUpDown } from 'lucide-react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -16,8 +17,94 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
+// Function to calculate color based on score, moved from data-table
+const getScoreColor = (score: number, minScore: number, maxScore: number): { backgroundColor: string; color: string } => {
+    if (isNaN(score) || minScore === maxScore) {
+        return { backgroundColor: 'transparent', color: 'inherit' };
+    }
+    
+    // Normalize score to a 0-1 range
+    const normalizedScore = (score - minScore) / (maxScore - minScore);
+    
+    // Adjust HSL values for a gradient from white to red.
+    // Hue is 0 (red).
+    // Saturation increases from 0% to 100%.
+    // Lightness decreases from 100% (white) to 70% (a shade of red).
+    const saturation = normalizedScore * 100;
+    const lightness = 100 - (normalizedScore * 30); // Makes the red more prominent
+    
+    const backgroundColor = `hsl(0, ${saturation}%, ${lightness}%)`;
+    // Use black text for lighter backgrounds, white for darker ones.
+    const textColor = lightness < 85 ? 'white' : 'black';
+
+    return { backgroundColor, color: textColor };
+};
+
+
 const RaceCard = ({ race }: { race: RaceInfo }) => {
   const [isOpen, setIsOpen] = useState(false);
+  type SortKey = 'horse_number' | 'score' | 'diff';
+  type SortDirection = 'asc' | 'desc';
+  const [sortConfig, setSortConfig] = useState<{ key: SortKey; direction: SortDirection } | null>({ key: 'horse_number', direction: 'asc'});
+
+  const { maxScore, minScore } = useMemo(() => {
+        if (!race.horses) return { maxScore: null, minScore: null };
+        const validScores = race.horses
+            .map(h => parseFloat(h.score!))
+            .filter(s => !isNaN(s) && s !== null);
+        
+        if (validScores.length === 0) return { maxScore: null, minScore: null };
+
+        const max = Math.max(...validScores);
+        const min = Math.min(...validScores);
+        return { maxScore: max, minScore: min };
+    }, [race.horses]);
+
+  const sortedHorses = useMemo(() => {
+    if (!race.horses) return [];
+    let sortableData = [...race.horses];
+    if (sortConfig !== null) {
+        sortableData.sort((a, b) => {
+            const aVal = a[sortConfig.key];
+            const bVal = b[sortConfig.key];
+            let aNum: number, bNum: number;
+
+            if (sortConfig.key === 'diff') {
+                 aNum = aVal ? parseFloat(aVal.replace(/[()]/g, '')) : -Infinity;
+                 bNum = bVal ? parseFloat(bVal.replace(/[()]/g, '')) : -Infinity;
+            } else {
+                 aNum = aVal && aVal !== '-' ? parseFloat(aVal) : -Infinity;
+                 bNum = bVal && bVal !== '-' ? parseFloat(bVal) : -Infinity;
+            }
+
+            if (aNum < bNum) return sortConfig.direction === 'asc' ? -1 : 1;
+            if (aNum > bNum) return sortConfig.direction === 'asc' ? 1 : -1;
+            return 0;
+        });
+    }
+    return sortableData;
+  }, [race.horses, sortConfig]);
+
+  const requestSort = (key: SortKey) => {
+    let direction: SortDirection = 'asc';
+    if (sortConfig && sortConfig.key === key && sortConfig.direction === 'asc') {
+        direction = 'desc';
+    }
+    setSortConfig({ key, direction });
+  };
+
+  const getSortIndicator = (key: SortKey) => {
+      if (!sortConfig || sortConfig.key !== key) {
+          return <ArrowUpDown className="ml-1 h-3 w-3" />;
+      }
+      return sortConfig.direction === 'asc' ? <ArrowUpDown className="ml-1 h-3 w-3 text-primary" /> : <ArrowUpDown className="ml-1 h-3 w-3 text-primary" />;
+  };
+
+  const sortableColumns: {key: SortKey, label: string}[] = [
+      { key: 'horse_number', label: '馬番'},
+      { key: 'score', label: 'スコア'},
+      { key: 'diff', label: '差'},
+  ];
 
   return (
     <Card className="mb-4">
@@ -28,28 +115,47 @@ const RaceCard = ({ race }: { race: RaceInfo }) => {
       {isOpen && (
         <CardContent>
           {race.horses && race.horses.length > 0 ? (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>馬番</TableHead>
-                  <TableHead>馬名</TableHead>
-                  <TableHead>評価</TableHead>
-                  <TableHead>スコア</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {race.horses.map((horse, index) => (
-                  <TableRow key={index}>
-                    <TableCell>{horse.horse_number}</TableCell>
-                    <TableCell>{horse.horse_name}</TableCell>
-                    <TableCell>
-                      {horse.evaluation && <Badge variant="secondary">{horse.evaluation}</Badge>}
-                    </TableCell>
-                    <TableCell>{horse.score}</TableCell>
-                  </TableRow>
+            <div>
+              <div className="flex justify-end gap-2 mb-2">
+                {sortableColumns.map(col => (
+                    <Button key={col.key} variant="ghost" size="sm" onClick={(e) => { e.stopPropagation(); requestSort(col.key); }}>
+                        {col.label}
+                        {getSortIndicator(col.key)}
+                    </Button>
                 ))}
-              </TableBody>
-            </Table>
+              </div>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>馬番</TableHead>
+                    <TableHead>馬名</TableHead>
+                    <TableHead>評価</TableHead>
+                    <TableHead>スコア</TableHead>
+                    <TableHead>差</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {sortedHorses.map((horse, index) => {
+                    const currentScore = horse.score ? parseFloat(horse.score) : NaN;
+                    const scoreStyle = (maxScore !== null && minScore !== null) 
+                        ? getScoreColor(currentScore, minScore, maxScore)
+                        : {};
+
+                    return (
+                        <TableRow key={`${horse.horse_number}-${index}`}>
+                          <TableCell>{horse.horse_number}</TableCell>
+                          <TableCell>{horse.horse_name}</TableCell>
+                          <TableCell>
+                            {horse.evaluation && <Badge variant="secondary">{horse.evaluation}</Badge>}
+                          </TableCell>
+                          <TableCell style={scoreStyle}>{horse.score}</TableCell>
+                          <TableCell>{horse.diff}</TableCell>
+                        </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </div>
           ) : (
             <p className="text-sm text-muted-foreground">出走馬情報がありません。</p>
           )}

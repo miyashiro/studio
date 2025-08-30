@@ -46,11 +46,16 @@ const getScoreColor = (score: number, minScore: number, maxScore: number): { bac
     // Normalize score to a 0-1 range
     const normalizedScore = (score - minScore) / (maxScore - minScore);
     
-    const lightness = 90 - (normalizedScore * 40);
-    const saturation = 50 + (normalizedScore * 50);
+    // Adjust HSL values for a gradient from white to red.
+    // Hue is 0 (red).
+    // Saturation increases from 0% to 100%.
+    // Lightness decreases from 100% (white) to 70% (a shade of red).
+    const saturation = normalizedScore * 100;
+    const lightness = 100 - (normalizedScore * 30); // Makes the red more prominent
     
     const backgroundColor = `hsl(0, ${saturation}%, ${lightness}%)`;
-    const textColor = lightness < 75 ? 'white' : 'black';
+    // Use black text for lighter backgrounds, white for darker ones.
+    const textColor = lightness < 85 ? 'white' : 'black';
 
     return { backgroundColor, color: textColor };
 };

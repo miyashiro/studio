@@ -19,6 +19,12 @@ const nextConfig: NextConfig = {
       },
     ],
   },
+  webpack: (config) => {
+    // pdfjs-dist uses `canvas` which is a server-only dependency.
+    // We can ignore it for the client build.
+    config.resolve.alias.canvas = false;
+    return config;
+  },
 };
 
 export default nextConfig;

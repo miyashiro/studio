@@ -1,3 +1,4 @@
+
 'use server';
 
 /**
@@ -48,7 +49,8 @@ const getRaceCoursesByDateFlow = ai.defineFlow(
     outputSchema: GetRaceCoursesByDateOutputSchema,
   },
   async ({ year, month, day }) => {
-    const url = `https://race.sp.netkeiba.com/?pid=race_list&kaisai_date=${year}${month.padStart(2,'0')}${day.padStart(2,'0')}`;
+    const kaisaiDate = `${year}${month.padStart(2, '0')}${day.padStart(2, '0')}`;
+    const url = `https://race.sp.netkeiba.com/?pid=race_list&kaisai_date=${kaisaiDate}`;
     try {
         console.log(`Getting race courses from SP site: ${url}`);
         
@@ -65,17 +67,29 @@ const getRaceCoursesByDateFlow = ai.defineFlow(
         const $ = cheerio.load(decodedHtml);
         const raceCourses: RaceCourse[] = [];
         
-        // The page structure seems to be one course per page.
-        const courseName = $('.RaceList_DateTitle .JyoName').text().trim();
+        const courseTabs = $('.jyo_tab li');
 
-        if (courseName) {
+        for (const tab of courseTabs) {
+          const courseId = $(tab).attr('id'); // e.g. cd06
+          const courseName = $(tab).find('a').text().trim();
+          
+          if (courseId && courseName) {
+            const courseUrl = `https://race.sp.netkeiba.com/?pid=race_list&kaisai_date=${kaisaiDate}&jyo_cd=${courseId.replace('cd','')}`;
+            console.log(`Fetching races for ${courseName} from ${courseUrl}`);
+            
+             const { data: courseHtmlBuffer } = await axios.get(courseUrl, {
+                headers: { 'User-Agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 13_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/13.1.1 Mobile/15E148 Safari/604.1' },
+                responseType: 'arraybuffer'
+            });
+            const courseHtml = decoder.decode(courseHtmlBuffer);
+            const $$ = cheerio.load(courseHtml);
+
             const raceLinks: string[] = [];
-            // Get links from the main race list boxes
-            $('.RaceList_Main_Box a').each((j, raceLink) => {
+            $$('.RaceList_Main_Box a').each((j, raceLink) => {
                 const href = $(raceLink).attr('href');
                  if (href) {
-                    // The link is already absolute, but we want the 'shutuba' (entry) page, not 'result'.
-                    const shutubaUrl = href.replace('race_result', 'race_shutuba');
+                    const absoluteUrl = new URL(href, 'https://race.sp.netkeiba.com/').toString();
+                    const shutubaUrl = absoluteUrl.replace('race_result', 'race_shutuba');
                     raceLinks.push(shutubaUrl);
                 }
             });
@@ -88,8 +102,34 @@ const getRaceCoursesByDateFlow = ai.defineFlow(
                     raceLinks: uniqueLinks
                 });
             }
-        } else {
-             console.log("Could not find course name on the page.");
+          }
+        }
+        
+        if (courseTabs.length === 0) {
+          // Fallback to original logic if tabs are not found
+           const courseName = $('.RaceList_DateTitle .JyoName').text().trim();
+            if (courseName) {
+                const raceLinks: string[] = [];
+                $('.RaceList_Main_Box a').each((j, raceLink) => {
+                    const href = $(raceLink).attr('href');
+                    if (href) {
+                        const absoluteUrl = new URL(href, 'https://race.sp.netkeiba.com/').toString();
+                        const shutubaUrl = absoluteUrl.replace('race_result', 'race_shutuba');
+                        raceLinks.push(shutubaUrl);
+                    }
+                });
+                
+                if(raceLinks.length > 0) {
+                    const uniqueLinks = [...new Set(raceLinks)];
+                    raceCourses.push({
+                        name: courseName,
+                        raceCount: uniqueLinks.length,
+                        raceLinks: uniqueLinks
+                    });
+                }
+            } else {
+                console.log("Could not find course name on the page.");
+            }
         }
 
 

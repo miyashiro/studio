@@ -134,10 +134,12 @@ const getRaceCoursesByDateFlow = ai.defineFlow(
 
     } catch (error) {
       console.error(`Error during course fetching or parsing from SP site URL: ${url}`, error);
+      const errorMessage = error instanceof Error ? `${error.message}\n${error.stack}` : String(error);
       if (axios.isAxiosError(error)) {
-          throw new Error(`Failed to fetch the URL: ${error.message} at ${url}`);
+          throw new Error(`Failed to fetch the URL: ${errorMessage} at ${url}`);
       }
-      throw new Error(`An error occurred during the course fetching process for URL: ${url}`);
+      throw new Error(`An error occurred during the course fetching process for URL: ${url}. Details: ${errorMessage}`);
     }
   }
 );
+

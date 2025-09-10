@@ -67,45 +67,45 @@ const getRaceCoursesByDateFlow = ai.defineFlow(
         const $ = cheerio.load(decodedHtml);
         const raceCourses: RaceCourse[] = [];
         
-        const courseTabs = $('.jyo_tab li');
+        const courseTabs = $('.jyo_tab li[id]');
 
-        for (const tab of courseTabs) {
-          const courseId = $(tab).attr('id'); // e.g. cd06
-          const courseName = $(tab).find('a').text().trim();
-          
-          if (courseId && courseName) {
-            const courseUrl = `https://race.sp.netkeiba.com/?pid=race_list&kaisai_date=${kaisaiDate}&jyo_cd=${courseId.replace('cd','')}`;
-            console.log(`Fetching races for ${courseName} from ${courseUrl}`);
-            
-             const { data: courseHtmlBuffer } = await axios.get(courseUrl, {
-                headers: { 'User-Agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 13_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/13.1.1 Mobile/15E148 Safari/604.1' },
-                responseType: 'arraybuffer'
-            });
-            const courseHtml = decoder.decode(courseHtmlBuffer);
-            const $$ = cheerio.load(courseHtml);
-
-            const raceLinks: string[] = [];
-            $$('.RaceList_Main_Box a').each((j, raceLink) => {
-                const href = $(raceLink).attr('href');
-                 if (href) {
-                    const absoluteUrl = new URL(href, 'https://race.sp.netkeiba.com/').toString();
-                    const shutubaUrl = absoluteUrl.replace('race_result', 'race_shutuba');
-                    raceLinks.push(shutubaUrl);
-                }
-            });
-            
-            if(raceLinks.length > 0) {
-                 const uniqueLinks = [...new Set(raceLinks)];
-                raceCourses.push({
-                    name: courseName,
-                    raceCount: uniqueLinks.length,
-                    raceLinks: uniqueLinks
+        if (courseTabs.length > 0) {
+            for (const tab of courseTabs) {
+              const courseId = $(tab).attr('id'); // e.g. cd06
+              const courseName = $(tab).find('a').text().trim();
+              
+              if (courseId && courseName) {
+                const courseUrl = `https://race.sp.netkeiba.com/?pid=race_list&kaisai_date=${kaisaiDate}&jyo_cd=${courseId.replace('cd','')}`;
+                console.log(`Fetching races for ${courseName} from ${courseUrl}`);
+                
+                 const { data: courseHtmlBuffer } = await axios.get(courseUrl, {
+                    headers: { 'User-Agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 13_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/13.1.1 Mobile/15E148 Safari/604.1' },
+                    responseType: 'arraybuffer'
                 });
+                const courseHtml = decoder.decode(courseHtmlBuffer);
+                const $$ = cheerio.load(courseHtml);
+
+                const raceLinks: string[] = [];
+                $$('.RaceList_Main_Box a').each((j, raceLink) => {
+                    const href = $(raceLink).attr('href');
+                     if (href) {
+                        const absoluteUrl = new URL(href, 'https://race.sp.netkeiba.com/').toString();
+                        const shutubaUrl = absoluteUrl.replace('race_result', 'race_shutuba');
+                        raceLinks.push(shutubaUrl);
+                    }
+                });
+                
+                if(raceLinks.length > 0) {
+                     const uniqueLinks = [...new Set(raceLinks)];
+                    raceCourses.push({
+                        name: courseName,
+                        raceCount: uniqueLinks.length,
+                        raceLinks: uniqueLinks
+                    });
+                }
+              }
             }
-          }
-        }
-        
-        if (courseTabs.length === 0) {
+        } else {
           // Fallback to original logic if tabs are not found
            const courseName = $('.RaceList_DateTitle .JyoName').text().trim();
             if (courseName) {
